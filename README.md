@@ -1,7 +1,166 @@
-# Clinic-Sync
-Web-based booking system for small clinics. A project in compliance of the requirements in CPE 3121 (Software Development Strategies)
+# ClinicSync
 
-Team 5:  
-Castro - Project Lead  
-Cortes - Lead Developer  
-Lagumbay - QA (Quality Assurance)  
+Web-based appointment booking system for small clinics. A project in compliance of the requirements in CPE 3121 (Software Development Strategies).
+
+## Overview
+
+ClinicSync is a single-page React application backed by Supabase. It lets patients find doctors and book, reschedule, or cancel appointments, while clinic staff manage patient records and doctors manage their availability. Access is role-based: patient, staff, and doctor.
+
+## Features
+
+### Public
+
+- Landing page
+- Sign in and registration (patient, staff, doctor)
+
+### Patient
+
+- Search doctors by name or specialty
+- Browse 14-day availability per doctor
+- Book available time slots
+- View upcoming appointments
+- Reschedule or cancel appointments
+
+### Staff
+
+- Dashboard of clinic appointments
+- Search patient records
+- Edit patient details (name, age, contact number, medical notes)
+- Block individual time slots
+
+### Doctor
+
+- Dashboard of appointments
+- Schedule manager with weekly and monthly calendar views
+- Block or unblock days and time slots
+- Reschedule or cancel bookings
+- Shift manager to add or remove standard time slots
+
+## Tech Stack
+
+| Layer               | Technology                    |
+| ------------------- | ----------------------------- |
+| Frontend            | React 19 (JSX)                |
+| Build tool          | Vite 8                        |
+| Routing             | React Router DOM 7            |
+| Backend / database  | Supabase (PostgreSQL)         |
+| Styling             | Plain CSS                     |
+| Linting             | ESLint 10                     |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20 or later
+- npm
+
+### Installation
+
+```bash
+git clone <repository-url>
+cd clinicsync-new
+npm install
+```
+
+Create a `.env.local` file in the project root and add your Supabase credentials:
+
+```env
+VITE_SUPABASE_URL=your-project-url
+VITE_SUPABASE_ANON_KEY=your-anon-key
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+### Available Scripts
+
+| Command           | Description                            |
+| ----------------- | -------------------------------------- |
+| `npm run dev`     | Start the Vite development server      |
+| `npm run build`   | Build the production bundle to `dist/` |
+| `npm run preview` | Preview the production build locally   |
+| `npm run lint`    | Run ESLint across the project          |
+
+## Environment Variables
+
+| Variable                 | Description                          |
+| ------------------------ | ------------------------------------ |
+| `VITE_SUPABASE_URL`      | Supabase project URL                 |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous (public) API key  |
+
+These are read in `src/supabase.js`. Store credentials in `.env.local`, which is gitignored. Do not commit real credentials.
+
+## Project Structure
+
+```text
+clinicsync-new/
+├── public/
+│   ├── _redirects          # SPA fallback for Netlify
+│   ├── main-logo.png
+│   └── ...
+├── src/
+│   ├── assets/             # Logos, icons, hero images
+│   ├── pages/
+│   │   ├── LandingPage.jsx
+│   │   ├── LoginPage.jsx
+│   │   ├── Dashboard.jsx
+│   │   ├── BookAppointment.jsx
+│   │   ├── PatientRecords.jsx
+│   │   ├── DoctorSchedules.jsx
+│   │   └── ReschedulePage.jsx
+│   ├── ClinicSync.jsx      # App shell, auth state, and routes
+│   ├── constants.js        # Shared constants (dates, design tokens)
+│   ├── styles.js           # Shared style tokens
+│   ├── supabase.js         # Supabase client
+│   └── main.jsx            # App entry point
+├── index.html
+├── vite.config.js
+└── package.json
+```
+
+## Routes & Access
+
+| Route         | Access                                               | Purpose                                        |
+| ------------- | ---------------------------------------------------- | ---------------------------------------------- |
+| `/`           | Public (redirects to `/dashboard` when signed in)    | Landing page                                   |
+| `/login`      | Public                                               | Sign in / register                             |
+| `/dashboard`  | All roles                                            | Appointments dashboard                         |
+| `/book`       | Patient, Doctor                                      | Doctor search and booking / schedule manager   |
+| `/records`    | Staff                                                | Patient records                                |
+| `/schedule`   | Doctor                                               | Shift manager                                  |
+| `/reschedule` | Signed-in users with a selected booking              | Reschedule an appointment                      |
+
+## Supabase Schema
+
+| Table      | Columns                                         |
+| ---------- | ----------------------------------------------- |
+| `users`    | `id`, `username`, `password`, `role`            |
+| `doctors`  | `id`, `name`, `specialty`, `slots`, `blocked_dates` |
+| `bookings` | `id`, `doctor_id`, `date`, `slot`, `patient`, `username` |
+| `patients` | `id`, `name`, `age`, `contact`, `notes`         |
+
+Notes:
+
+- `doctors.slots` and `doctors.blocked_dates` are arrays.
+- A blocked time slot is stored as a booking with `patient = "BLOCKED"`.
+
+## Deployment
+
+ClinicSync builds to static files with Vite and can be hosted on any static host (Netlify, Vercel, GitHub Pages, and similar).
+
+1. Run `npm run build`; the output is written to `dist/`.
+2. `public/_redirects` provides the SPA fallback (`/* /index.html 200`) for Netlify.
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the hosting provider's environment settings.
+
+## Team
+
+Team 5:
+
+| Name      | Role                     |
+| --------- | ------------------------ |
+| Castro    | Project Lead             |
+| Cortes    | Lead Developer           |
+| Lagumbay  | QA (Quality Assurance)   |
