@@ -11,7 +11,7 @@ ClinicSync is a single-page React application backed by Supabase. It lets patien
 ### Public
 
 - Landing page
-- Sign in and registration (patient, staff, doctor)
+- Sign in and registration (patient, clinic staff, doctor)
 
 ### Patient
 
