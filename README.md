@@ -1,6 +1,6 @@
 # ClinicSync
 
-Web-based appointment booking system for small clinics. A project in compliance of the requirements in CPE 3121 (Software Development Strategies).
+Web-based online appointment booking system for small clinics. A project in compliance of the requirements in CPE 3121 (Software Development Strategies).
 
 ## Overview
 
