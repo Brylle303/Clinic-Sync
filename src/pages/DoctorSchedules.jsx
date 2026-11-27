@@ -1,7 +1,7 @@
 import { useState } from "react";
 import "./DoctorSchedules.css";
 
-export default function DoctorSchedules({ doctors, onUpdateSlots, blockDate, setBlockDate, blockDoctor, setBlockDoctor, onBlockDate }) {
+export default function DoctorSchedules({ doctors, onUpdateSlots }) {
   const [selectedDocId, setSelectedDocId] = useState(doctors[0]?.id || "");
   const [newSlot, setNewSlot] = useState("09:00 AM");
 

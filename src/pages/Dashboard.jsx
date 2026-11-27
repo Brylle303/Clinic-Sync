@@ -11,9 +11,13 @@ const LinkIcon = () => (
 
 export default function Dashboard({ doctors, bookings, onReschedule, onCancel, getDoctorName, currentUser, role }) {
   
-  const realBookings = bookings.filter(b => b.patient !== "BLOCKED");
+  const visibleBookings = bookings.filter(b => {
+    if (b.patient === "BLOCKED") return false;
+    if (role === "patient") return b.username === currentUser?.username;
+    return true;
+  });
 
-  const groupedBookings = realBookings.reduce((acc, booking) => {
+  const groupedBookings = visibleBookings.reduce((acc, booking) => {
    if (!acc[booking.date]) acc[booking.date] = [];
    acc[booking.date].push(booking);
    return acc;

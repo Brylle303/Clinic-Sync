@@ -2,6 +2,13 @@ import { useState, useEffect } from "react";
 import { TODAY } from "../constants";
 import "./BookAppointment.css";
 
+function normalizeDoctorName(value = "") {
+  return value
+    .toLowerCase()
+    .replace(/^dr\.?\s*/i, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
 export default function BookAppointment({
   doctors, selectedDoctor, setSelectedDoctor,
   selectedDate, setSelectedDate, selectedSlot, setSelectedSlot,
@@ -17,6 +24,7 @@ export default function BookAppointment({
   const [monthOffset, setMonthOffset] = useState(0);
   
   const [activeActionMenu, setActiveActionMenu] = useState(null);
+  const [selectedDocId, setSelectedDocId] = useState(null);
 
   useEffect(() => {
     if (role === "patient" && currentUser?.username && !patientName) {
@@ -49,7 +57,12 @@ export default function BookAppointment({
 
   // --- STAFF VIEW COMPONENTS ---
   if (role === "doctor") {
-    const staffDocId = doctors[0]?.id; 
+    const matchedDoctor = doctors.find(doc =>
+      (doc.username && doc.username === currentUser?.username) ||
+      (doc.user_id && doc.user_id === currentUser?.id) ||
+      normalizeDoctorName(doc.name) === normalizeDoctorName(currentUser?.username)
+    );
+    const staffDocId = selectedDocId ?? matchedDoctor?.id ?? doctors[0]?.id;
 
     const getWeekDates = () => {
       const dates = [];
@@ -82,6 +95,23 @@ export default function BookAppointment({
         <div className="dash-header">
           <h1>Schedule Manager</h1>
           <p>Manage appointments and availability for your clinic.</p>
+        </div>
+
+        <div className="staff-doc-selector">
+          <label htmlFor="schedule-doctor-select">Select a Doctor to Manage:</label>
+          <select
+            id="schedule-doctor-select"
+            value={staffDocId ?? ""}
+            onChange={(e) => {
+              const doc = doctors.find(d => String(d.id) === e.target.value);
+              setSelectedDocId(doc ? doc.id : e.target.value);
+              setActiveActionMenu(null);
+            }}
+          >
+            {doctors.map(doc => (
+              <option key={doc.id} value={doc.id}>{doc.name} ({doc.specialty})</option>
+            ))}
+          </select>
         </div>
 
         <div className="staff-controls">

@@ -3,7 +3,6 @@ import logo from "./assets/logo.png";
 import { useState, useEffect } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { TODAY } from "./constants";
-import { s } from "./styles";
 import { supabase } from "./supabase";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
@@ -39,6 +38,7 @@ export default function ClinicSync() {
   // Reschedule
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [rescheduleSlot, setRescheduleSlot] = useState(null);
+  const [rescheduleError, setRescheduleError] = useState("");
 
   // Schedule blocking
   const [blockDate, setBlockDate] = useState(TODAY);
@@ -48,26 +48,16 @@ export default function ClinicSync() {
   const [editPatient, setEditPatient] = useState(null);
 
   // -------------------------------------------------------
-  // Fetch on login
+  // Data fetchers
   // -------------------------------------------------------
-  useEffect(() => {
-    if (!currentUser) return;
-    fetchDoctors().then(doctorData => {
-      fetchBookings(currentUser);
-    });
-    if (currentUser.role === "staff") fetchPatients();
-  }, [currentUser]);
-
   async function fetchDoctors() {
     const { data } = await supabase.from("doctors").select("*");
     if (data) { setDoctors(data); setBlockDoctor(data[0]?.id); }
     return data;
   }
 
-  async function fetchBookings(user) {
-    let query = supabase.from("bookings").select("*").order("date", { ascending: true });
-    if (user.role === "patient") query = query.eq("username", user.username);
-    const { data } = await query;
+  async function fetchBookings() {
+    const { data } = await supabase.from("bookings").select("*").order("date", { ascending: true });
     if (data) setBookings(data);
   }
 
@@ -75,6 +65,19 @@ export default function ClinicSync() {
     const { data } = await supabase.from("patients").select("*");
     if (data) setPatients(data);
   }
+
+  // -------------------------------------------------------
+  // Fetch on login
+  // -------------------------------------------------------
+  useEffect(() => {
+    if (!currentUser) return;
+    // Data loading intentionally updates state after async Supabase requests.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchDoctors().then(() => {
+      fetchBookings();
+    });
+    if (currentUser.role === "staff") fetchPatients();
+  }, [currentUser]);
 
   // -------------------------------------------------------
   // Auth
@@ -165,14 +168,54 @@ export default function ClinicSync() {
   function handleReschedule(booking) {
     setRescheduleTarget(booking);
     setRescheduleSlot(null);
+    setRescheduleError("");
     navigate("/reschedule");
   }
 
-  async function confirmReschedule() {
-    if (!rescheduleSlot) return;
-    await supabase.from("bookings").update({ slot: rescheduleSlot }).eq("id", rescheduleTarget.id);
-    setBookings(bookings.map(b => b.id === rescheduleTarget.id ? { ...b, slot: rescheduleSlot } : b));
+  async function confirmReschedule(newDate, newSlot) {
+    if (!rescheduleTarget) return;
+
+    const targetDate = newDate || rescheduleTarget.date;
+    const targetSlot = newSlot || rescheduleSlot;
+
+    if (!targetSlot) {
+      setRescheduleError("Please select a new time slot.");
+      return;
+    }
+
+    setRescheduleError("");
+
+    const doctorId = rescheduleTarget.doctor_id;
+    if (isDateBlocked(doctorId, targetDate)) {
+      setRescheduleError("The doctor is unavailable on that date.");
+      return;
+    }
+
+    const isTaken = bookings.some(
+      b => b.id !== rescheduleTarget.id &&
+        b.doctor_id === doctorId &&
+        b.date === targetDate &&
+        b.slot === targetSlot
+    );
+    if (isTaken) {
+      setRescheduleError("That slot is already booked or blocked.");
+      return;
+    }
+
+    const { error } = await supabase
+      .from("bookings")
+      .update({ date: targetDate, slot: targetSlot })
+      .eq("id", rescheduleTarget.id);
+
+    if (error) {
+      setRescheduleError("Reschedule failed. Please try again.");
+      return;
+    }
+
+    setBookings(bookings.map(b => b.id === rescheduleTarget.id ? { ...b, date: targetDate, slot: targetSlot } : b));
     setRescheduleTarget(null);
+    setRescheduleSlot(null);
+    setRescheduleError("");
     navigate("/dashboard");
   }
 
@@ -312,7 +355,7 @@ export default function ClinicSync() {
              <Route path="/schedule" element={<DoctorSchedules doctors={doctors} onUpdateSlots={handleUpdateSlots} blockDate={blockDate} setBlockDate={setBlockDate} blockDoctor={blockDoctor} setBlockDoctor={setBlockDoctor} onBlockDate={handleBlockDate} />} />
           )}
 
-          <Route path="/reschedule" element={rescheduleTarget ? <ReschedulePage rescheduleTarget={rescheduleTarget} rescheduleSlot={rescheduleSlot} setRescheduleSlot={setRescheduleSlot} isSlotBooked={isSlotBooked} onConfirm={confirmReschedule} onCancel={() => navigate("/dashboard")} doctors={doctors} /> : <Navigate to="/dashboard" />} />
+          <Route path="/reschedule" element={rescheduleTarget ? <ReschedulePage rescheduleTarget={rescheduleTarget} rescheduleSlot={rescheduleSlot} setRescheduleSlot={setRescheduleSlot} isSlotBooked={isSlotBooked} onConfirm={confirmReschedule} onCancel={() => { setRescheduleError(""); navigate("/dashboard"); }} doctors={doctors} rescheduleError={rescheduleError} setRescheduleError={setRescheduleError} /> : <Navigate to="/dashboard" />} />
           <Route path="*" element={<Navigate to="/dashboard" />} />
         </Routes>
       </div>

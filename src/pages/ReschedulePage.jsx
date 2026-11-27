@@ -3,7 +3,8 @@ import "./ReschedulePage.css";
 
 export default function ReschedulePage({ 
   rescheduleTarget, rescheduleSlot, setRescheduleSlot, 
-  isSlotBooked, onConfirm, onCancel, doctors 
+  isSlotBooked, onConfirm, onCancel, doctors,
+  rescheduleError, setRescheduleError
 }) {
   const [dayOffset, setDayOffset] = useState(0);
   
@@ -32,6 +33,8 @@ export default function ReschedulePage({
         <h1>Reschedule Appointment</h1>
         <p>Select a new date and time for <strong>{rescheduleTarget.patient}</strong>.</p>
       </div>
+
+      {rescheduleError && <div className="reschedule-error">{rescheduleError}</div>}
 
       <div className="current-appt-card">
         <div className="current-badge">Current Appointment</div>
@@ -74,7 +77,7 @@ export default function ReschedulePage({
                   key={dateStr}
                   disabled={isBlocked}
                   className={`date-tile ${newDate === dateStr ? 'selected' : ''} ${isBlocked ? 'blocked' : ''}`}
-                  onClick={() => { setNewDate(dateStr); setRescheduleSlot(null); }}
+                  onClick={() => { setNewDate(dateStr); setRescheduleSlot(null); setRescheduleError(""); }}
                 >
                   <span className="day-name">{dayName}</span>
                   <span className="day-num">{dayNum}</span>
@@ -103,7 +106,7 @@ export default function ReschedulePage({
                     key={slot}
                     disabled={disabled}
                     className={`time-pill ${rescheduleSlot === slot ? 'selected' : ''} ${disabled ? 'booked' : ''} ${isCurrentSlot ? 'current-slot' : ''}`}
-                    onClick={() => setRescheduleSlot(slot)}
+                    onClick={() => { setRescheduleSlot(slot); setRescheduleError(""); }}
                   >
                     {slot} {disabled && "(Booked)"} {isCurrentSlot && "(Current)"}
                   </button>
