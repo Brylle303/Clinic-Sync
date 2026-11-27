@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
 import "./ReschedulePage.css";
 
+function toLocalDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 export default function ReschedulePage({ 
   rescheduleTarget, rescheduleSlot, setRescheduleSlot, 
   isSlotBooked, onConfirm, onCancel, doctors,
@@ -19,10 +23,10 @@ export default function ReschedulePage({
   const doctor = doctors.find(d => d.id === rescheduleTarget.doctor_id);
   if (!doctor) return <div className="reschedule-wrapper">Doctor not found.</div>;
 
+  const baseDate = new Date();
   const visibleDates = Array.from({ length: 14 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + dayOffset + i);
-    return d.toISOString().split("T")[0];
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + dayOffset + i);
+    return toLocalDate(d);
   });
 
   const isDateBlockedLocal = (dateStr) => doctor.blocked_dates?.includes(dateStr);

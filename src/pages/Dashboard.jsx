@@ -107,38 +107,6 @@ export default function Dashboard({ doctors, bookings, onReschedule, onCancel, g
              </div>
           )}
        </div>
-
-       <div className="dash-sidebar">
-          <h2>Notifications</h2>
-          <div className="dash-card notifications-card">
-             <div className="notification-list">
-                
-                <div className="notif-item">
-                   <div className="notif-header">
-                      <strong>{isStaffOrDoctor ? "Jane Doe" : "Clinic Staff"}</strong>
-                      <span className="notif-time">10:42 AM</span>
-                   </div>
-                   <p className="notif-text">
-                      {isStaffOrDoctor ? "Can we reschedule my appointment to 3 PM?" : "Please remember to bring your previous medical records."}
-                   </p>
-                   <button className="reply-btn">Reply</button>
-                </div>
-
-                <div className="notif-item">
-                   <div className="notif-header">
-                      <strong>System</strong>
-                      <span className="notif-time">Yesterday</span>
-                   </div>
-                   <p className="notif-text">Your appointment has been confirmed.</p>
-                </div>
-             </div>
-
-             <div className="notif-input-area">
-                <input type="text" placeholder="Type a message..." className="notif-input" />
-                <button className="send-btn">Send</button>
-             </div>
-          </div>
-       </div>
     </div>
   );
 }

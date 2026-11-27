@@ -119,10 +119,15 @@
     transition: background-color 0.2s ease;
   }
   
-  .auth-button:hover {
+  .auth-button:hover:not(:disabled) {
     background-color: #3b533e;
   }
   
+  .auth-button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+  }
+
   .auth-links {
     display: flex;
     justify-content: space-between;

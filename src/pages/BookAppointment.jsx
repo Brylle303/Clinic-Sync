@@ -9,6 +9,29 @@ function normalizeDoctorName(value = "") {
     .replace(/[^a-z0-9]/g, "");
 }
 
+const CLINIC_HOURS = [
+  "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
+  "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM"
+];
+
+function timeToMinutes(time) {
+  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(time);
+  if (!match) return Number.MAX_SAFE_INTEGER;
+
+  let hours = Number(match[1]) % 12;
+  if (match[3].toUpperCase() === "PM") hours += 12;
+  return hours * 60 + Number(match[2]);
+}
+
+function toLocalDate(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function getWeekStart(date) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
+}
+
 export default function BookAppointment({
   doctors, selectedDoctor, setSelectedDoctor,
   selectedDate, setSelectedDate, selectedSlot, setSelectedSlot,
@@ -32,10 +55,10 @@ export default function BookAppointment({
     }
   }, [role, currentUser, patientName, setPatientName]);
 
+  const baseDate = new Date();
   const visibleDates = Array.from({ length: 14 }).map((_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + dayOffset + i);
-    return d.toISOString().split("T")[0]; 
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + dayOffset + i);
+    return toLocalDate(d);
   });
 
   const filteredDoctors = doctors.filter(doc => 
@@ -66,17 +89,31 @@ export default function BookAppointment({
 
     const getWeekDates = () => {
       const dates = [];
-      const today = new Date();
-      const start = new Date(today.setDate(today.getDate() - today.getDay() + (weekOffset * 7)));
-      for(let i = 0; i < 7; i++) {
-        const d = new Date(start);
-        d.setDate(d.getDate() + i);
-        dates.push(d.toISOString().split("T")[0]);
+      const start = getWeekStart(new Date());
+      start.setDate(start.getDate() + (weekOffset * 7));
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        dates.push(toLocalDate(d));
       }
       return dates;
     };
     const weekDates = getWeekDates();
-    const standardTimes = ["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM"];
+
+    const activeDoctor = doctors.find(d => String(d.id) === String(staffDocId));
+    const weekBookings = (bookings || []).filter(
+      b => String(b.doctor_id) === String(staffDocId) && weekDates.includes(b.date)
+    );
+
+    const slotMap = new Map();
+    [...CLINIC_HOURS, ...(activeDoctor?.slots || []), ...weekBookings.map(b => b.slot)].forEach(time => {
+      if (!time) return;
+      const minutes = timeToMinutes(time);
+      if (!slotMap.has(minutes)) slotMap.set(minutes, time);
+    });
+    const timeSlots = [...slotMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, time]) => time);
     
     const displayMonthDate = new Date();
     displayMonthDate.setMonth(displayMonthDate.getMonth() + monthOffset);
@@ -152,11 +189,13 @@ export default function BookAppointment({
             </div>
             
             <div className="grid-body">
-              {standardTimes.map(time => (
+              {timeSlots.map(time => (
                 <div key={time} className="grid-row">
                   <div className="time-label">{time}</div>
                   {weekDates.map(date => {
-                    const booking = bookings?.find(b => b.doctor_id === staffDocId && b.date === date && b.slot === time);
+                    const booking = weekBookings.find(
+                      b => b.date === date && timeToMinutes(b.slot) === timeToMinutes(time)
+                    );
                     const isBlockedDay = isDateBlocked(staffDocId, date);
                     
                     const isSlotManuallyBlocked = booking?.patient === "BLOCKED";
@@ -226,7 +265,10 @@ export default function BookAppointment({
                     className={`month-cell ${isBlocked ? 'blocked' : ''} ${dateStr === TODAY ? 'is-today' : ''}`}
                     onClick={(e) => {
                        e.stopPropagation();
-                       setWeekOffset(Math.floor((d - new Date()) / (1000 * 60 * 60 * 24 * 7)));
+                       const clickedWeekStart = getWeekStart(d);
+                       const currentWeekStart = getWeekStart(new Date());
+                       const weekMs = 7 * 24 * 60 * 60 * 1000;
+                       setWeekOffset(Math.round((clickedWeekStart.getTime() - currentWeekStart.getTime()) / weekMs));
                        setStaffView('weekly');
                     }}
                   >

@@ -2,7 +2,7 @@ import { useState } from "react";
 import './LoginPage.css';
 import logo from '../assets/logo.png'; 
 
-export default function LoginPage({ onLogin, onRegister, loginError, registerError }) {
+export default function LoginPage({ onLogin, onRegister, loginError, registerError, loading }) {
   const [mode, setMode] = useState("login"); // "login" | "register"
   
   const [username, setUsername] = useState("");
@@ -72,9 +72,8 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
 
           {error && <div className="error-msg">{error}</div>}
 
-          <button type="submit" className="auth-button">
-            {mode === "login" && "Sign in"}
-            {mode === "register" && "Register"}
+          <button type="submit" className="auth-button" disabled={loading}>
+            {loading ? "Signing in..." : (mode === "login" ? "Sign in" : "Register")}
           </button>
 
           <div className="auth-links">

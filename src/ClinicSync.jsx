@@ -40,10 +40,6 @@ export default function ClinicSync() {
   const [rescheduleSlot, setRescheduleSlot] = useState(null);
   const [rescheduleError, setRescheduleError] = useState("");
 
-  // Schedule blocking
-  const [blockDate, setBlockDate] = useState(TODAY);
-  const [blockDoctor, setBlockDoctor] = useState(null);
-
   // Patient editing
   const [editPatient, setEditPatient] = useState(null);
 
@@ -52,7 +48,7 @@ export default function ClinicSync() {
   // -------------------------------------------------------
   async function fetchDoctors() {
     const { data } = await supabase.from("doctors").select("*");
-    if (data) { setDoctors(data); setBlockDoctor(data[0]?.id); }
+    if (data) setDoctors(data);
     return data;
   }
 
@@ -103,17 +99,6 @@ export default function ClinicSync() {
     navigate("/dashboard");
     setCurrentUser(data);
   }
-
-      // async function handleLogin(username, password) {
-      //   setLoading(true);
-      //   const { data, error } = await supabase.from("users").select("*").eq("username", username).eq("password", password).single();
-      //   setLoading(false);
-      //   if (error || !data) { setLoginError("Invalid credentials."); return; }
-      //   setRole(data.role);
-      //   setLoginError("");
-      //   navigate("/dashboard");
-      //   setCurrentUser(data);
-      // }
 
   async function handleRegister(username, password, confirmPassword, role) {
     if (!username || !password || !confirmPassword) { setRegisterError("Please fill in all fields."); return; }
@@ -220,8 +205,6 @@ export default function ClinicSync() {
   }
 
   function getDoctorName(id) {
-    console.log("doctors array:", doctors);
-    console.log("looking for id:", id, typeof id);
     return doctors.find(d => d.id == id)?.name || "Unknown";
   }
 
@@ -231,14 +214,6 @@ export default function ClinicSync() {
   async function handleUpdateSlots(doctorId, newSlots) {
     await supabase.from("doctors").update({ slots: newSlots }).eq("id", doctorId);
     setDoctors(doctors.map(d => d.id === doctorId ? { ...d, slots: newSlots } : d));
-  }
-
-  async function handleBlockDate() {
-    const doc = doctors.find(d => d.id === blockDoctor);
-    if (!doc) return;
-    const updated = [...(doc.blocked_dates || []), blockDate].filter((v, i, a) => a.indexOf(v) === i);
-    await supabase.from("doctors").update({ blocked_dates: updated }).eq("id", blockDoctor);
-    setDoctors(doctors.map(d => d.id === blockDoctor ? { ...d, blocked_dates: updated } : d));
   }
 
   // -------------------------------------------------------
@@ -268,7 +243,7 @@ export default function ClinicSync() {
     }
   }
 
-  // --- STAFF DAY BLOCKING ---
+  // --- DAY BLOCKING ---
   async function handleToggleBlockDay(doctorId, date, isCurrentlyBlocked) {
     const doc = doctors.find(d => d.id === doctorId);
     if (!doc) return;
@@ -352,7 +327,7 @@ export default function ClinicSync() {
           )}
 
           {role === "doctor" && (
-             <Route path="/schedule" element={<DoctorSchedules doctors={doctors} onUpdateSlots={handleUpdateSlots} blockDate={blockDate} setBlockDate={setBlockDate} blockDoctor={blockDoctor} setBlockDoctor={setBlockDoctor} onBlockDate={handleBlockDate} />} />
+             <Route path="/schedule" element={<DoctorSchedules doctors={doctors} onUpdateSlots={handleUpdateSlots} onToggleBlockDay={handleToggleBlockDay} />} />
           )}
 
           <Route path="/reschedule" element={rescheduleTarget ? <ReschedulePage rescheduleTarget={rescheduleTarget} rescheduleSlot={rescheduleSlot} setRescheduleSlot={setRescheduleSlot} isSlotBooked={isSlotBooked} onConfirm={confirmReschedule} onCancel={() => { setRescheduleError(""); navigate("/dashboard"); }} doctors={doctors} rescheduleError={rescheduleError} setRescheduleError={setRescheduleError} /> : <Navigate to="/dashboard" />} />
