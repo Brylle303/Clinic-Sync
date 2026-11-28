@@ -96,8 +96,8 @@ export default function Dashboard({ doctors, bookings, onReschedule, onCancel, g
                             <span className="doc-specialty">{doc.specialty}</span>
                          </div>
                          <div className="doc-slots">
-                            {doc.slots.length === 0 && <span className="apt-sub">No available slots</span>}
-                            {doc.slots.map(slot => (
+                            {!doc.slots?.length && <span className="apt-sub">No available slots</span>}
+                            {(doc.slots || []).map(slot => (
                                <span key={slot} className="slot-badge">{slot}</span>
                             ))}
                          </div>
