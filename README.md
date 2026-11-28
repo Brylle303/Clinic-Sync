@@ -18,7 +18,7 @@ ClinicSync is a single-page React application backed by Supabase. It lets patien
 - Search doctors by name or specialty
 - Browse 14-day availability per doctor
 - Book available time slots
-- View upcoming appointments
+- View appointments
 - Reschedule or cancel appointments
 
 ### Staff
@@ -26,13 +26,12 @@ ClinicSync is a single-page React application backed by Supabase. It lets patien
 - Dashboard of clinic appointments
 - Search patient records
 - Edit patient details (name, age, contact number, medical notes)
-- Block individual time slots
 
 ### Doctor
 
 - Dashboard of appointments
 - Schedule manager with weekly and monthly calendar views
-- Block or unblock days and time slots
+- Block or unblock days and individual time slots in the weekly schedule grid
 - Reschedule or cancel bookings
 - Shift manager to add or remove standard time slots
 
@@ -51,7 +50,7 @@ ClinicSync is a single-page React application backed by Supabase. It lets patien
 
 ### Prerequisites
 
-- Node.js 20 or later
+- Node.js 20.19+ or 22.12+ (Node.js 24 LTS recommended)
 - npm
 
 ### Installation
@@ -99,21 +98,25 @@ These are read in `src/supabase.js`. Store credentials in `.env.local`, which is
 clinicsync-new/
 ├── public/
 │   ├── _redirects          # SPA fallback for Netlify
-│   ├── main-logo.png
-│   └── ...
+│   ├── favicon.svg
+│   ├── icons.svg
+│   └── main-logo.png
 ├── src/
 │   ├── assets/             # Logos, icons, hero images
 │   ├── pages/
-│   │   ├── LandingPage.jsx
-│   │   ├── LoginPage.jsx
-│   │   ├── Dashboard.jsx
-│   │   ├── BookAppointment.jsx
-│   │   ├── PatientRecords.jsx
-│   │   ├── DoctorSchedules.jsx
-│   │   └── ReschedulePage.jsx
+│   │   ├── LandingPage.jsx / .css
+│   │   ├── LoginPage.jsx / .css
+│   │   ├── Dashboard.jsx / .css
+│   │   ├── BookAppointment.jsx / .css
+│   │   ├── PatientRecords.jsx / .css
+│   │   ├── DoctorSchedules.jsx / .css
+│   │   └── ReschedulePage.jsx / .css
+│   ├── App.css             # Unused template styles
 │   ├── ClinicSync.jsx      # App shell, auth state, and routes
-│   ├── constants.js        # Shared constants (dates, design tokens)
-│   ├── styles.js           # Shared style tokens
+│   ├── ClinicSync.css      # App shell layout and navigation
+│   ├── constants.js        # TODAY date helper and design tokens
+│   ├── index.css           # Unused template styles
+│   ├── styles.js           # Legacy shared style tokens (unused)
 │   ├── supabase.js         # Supabase client
 │   └── main.jsx            # App entry point
 ├── index.html
@@ -146,6 +149,7 @@ Notes:
 
 - `doctors.slots` and `doctors.blocked_dates` are arrays.
 - A blocked time slot is stored as a booking with `patient = "BLOCKED"`.
+- `doctors` rows may also include `username` or `user_id` to link a doctor account to their schedule.
 
 ## Deployment
 
