@@ -16,9 +16,16 @@ export default function ClinicSync() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Auth
-  const [role, setRole] = useState(null);
-  const [currentUser, setCurrentUser] = useState(null);
+  // Auth (persisted across refreshes - D-12)
+  const [role, setRole] = useState(() => {
+    try { return localStorage.getItem("clinicsync_role") || null; } catch { return null; }
+  });
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const raw = localStorage.getItem("clinicsync_user");
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  });
   const [loginError, setLoginError] = useState("");
   const [registerError, setRegisterError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -73,6 +80,29 @@ export default function ClinicSync() {
       fetchBookings();
     });
     if (currentUser.role === "staff") fetchPatients();
+
+    // D-09: realtime push updates so terminals stay fresh
+    const bookingsChannel = supabase.channel("bookings-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, () => {
+        fetchBookings();
+      })
+      .subscribe();
+    const doctorsChannel = supabase.channel("doctors-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "doctors" }, () => {
+        fetchDoctors();
+      })
+      .subscribe();
+    const patientsChannel = currentUser.role === "staff" ? supabase.channel("patients-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "patients" }, () => {
+        fetchPatients();
+      })
+      .subscribe() : null;
+
+    return () => {
+      supabase.removeChannel(bookingsChannel);
+      supabase.removeChannel(doctorsChannel);
+      if (patientsChannel) supabase.removeChannel(patientsChannel);
+    };
   }, [currentUser]);
 
   // -------------------------------------------------------
@@ -96,19 +126,23 @@ export default function ClinicSync() {
     
     setRole(data.role);
     setLoginError("");
+    try { localStorage.setItem("clinicsync_role", data.role); localStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
     setCurrentUser(data);
   }
 
-  async function handleRegister(username, password, confirmPassword, role) {
+  async function handleRegister(username, password, confirmPassword) {
+    // D-04: public registration creates patient accounts only
+    const assignedRole = "patient";
     if (!username || !password || !confirmPassword) { setRegisterError("Please fill in all fields."); return; }
     if (password !== confirmPassword) { setRegisterError("Passwords do not match."); return; }
     const { data: existing } = await supabase.from("users").select("id").eq("username", username).single();
     if (existing) { setRegisterError("Username already taken."); return; }
-    const { data, error } = await supabase.from("users").insert({ username, password, role }).select().single();
+    const { data, error } = await supabase.from("users").insert({ username, password, role: assignedRole }).select().single();
     if (error) { setRegisterError("Registration failed."); return; }
     setRole(data.role);
     setRegisterError("");
+    try { localStorage.setItem("clinicsync_role", data.role); localStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
     setCurrentUser(data);
   }
@@ -116,6 +150,7 @@ export default function ClinicSync() {
   function handleLogout() {
     setRole(null);
     setDoctors([]); setBookings([]); setPatients([]);
+    try { localStorage.removeItem("clinicsync_role"); localStorage.removeItem("clinicsync_user"); } catch (err) { void err; }
     navigate("/");
     setCurrentUser(null);
   }
@@ -123,30 +158,62 @@ export default function ClinicSync() {
   // -------------------------------------------------------
   // Booking
   // -------------------------------------------------------
-  function isSlotBooked(doctorId, date, slot) {
-    return bookings.some(b => b.doctor_id === doctorId && b.date === date && b.slot === slot);
+  // D-11: normalize time strings so "9:00 AM" and "09:00 AM" are treated as the same slot
+  function normalizeTime(t) {
+    if (!t) return "";
+    const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(t).trim());
+    if (!m) return String(t).trim().toLowerCase();
+    let h = Number(m[1]) % 12;
+    if (m[3].toUpperCase() === "PM") h += 12;
+    return `${String(h).padStart(2, "0")}:${m[2]}`;
   }
+  function isSlotBooked(doctorId, date, slot) {
+    const n = normalizeTime(slot);
+    return bookings.some(b => b.doctor_id === doctorId && b.date === date && normalizeTime(b.slot) === n);
+  }
+  const isSlotBookedNormalized = isSlotBooked;
   function isDateBlocked(doctorId, date) {
     return doctors.find(d => d.id === doctorId)?.blocked_dates?.includes(date) ?? false;
   }
 
   async function handleBook() {
     if (!selectedDoctor || !selectedSlot || !patientName) { setBookMsg("Please fill in all fields."); return; }
-    if (isSlotBooked(selectedDoctor, selectedDate, selectedSlot)) { setBookMsg("That slot is already booked."); return; }
+    // D-11: compare times normalized so "9:00 AM" and "09:00 AM" match
+    if (isSlotBookedNormalized(selectedDoctor, selectedDate, selectedSlot)) { setBookMsg("That slot is already booked."); return; }
     if (isDateBlocked(selectedDoctor, selectedDate)) { setBookMsg("Doctor is unavailable on that date."); return; }
-    const { data, error } = await supabase
+    // D-06: link booking to patient record by id when possible
+    const matchedPatient = patients.find(p => p.name === patientName);
+    let { data, error } = await supabase
       .from("bookings")
-      .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username })
+      .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
       .select().single();
 
-    if (error) { setBookMsg("Booking failed."); return; }
+    // Fallback if new columns (patient_id/status) are not present yet
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message || ""))) {
+      ({ data, error } = await supabase
+        .from("bookings")
+        .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username })
+        .select().single());
+    }
+
+    if (error) {
+      // D-05: unique constraint violation (concurrent booking) or other failure
+      if (error.code === "23505") { setBookMsg("That slot is already booked."); await fetchBookings(); return; }
+      setBookMsg("Booking failed."); return;
+    }
     setBookings([...bookings, data]);
     setBookMsg(`✓ Appointment booked for ${patientName}!`);
     setSelectedSlot(null); setPatientName("");
   }
 
   async function handleCancel(id) {
-    await supabase.from("bookings").delete().eq("id", id);
+    // D-08: soft-delete, keep row with status='cancelled' for history
+    const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", id);
+    if (error) {
+      // fallback to delete if status column not present
+      const { error: delErr } = await supabase.from("bookings").delete().eq("id", id);
+      if (delErr) { alert("Cancel failed. Please try again."); return; }
+    }
     setBookings(bookings.filter(b => b.id !== id));
   }
 
@@ -212,7 +279,8 @@ export default function ClinicSync() {
   // Doctor schedules
   // -------------------------------------------------------
   async function handleUpdateSlots(doctorId, newSlots) {
-    await supabase.from("doctors").update({ slots: newSlots }).eq("id", doctorId);
+    const { error } = await supabase.from("doctors").update({ slots: newSlots }).eq("id", doctorId);
+    if (error) { alert("Saving slots failed. Please try again."); return; }
     setDoctors(doctors.map(d => d.id === doctorId ? { ...d, slots: newSlots } : d));
   }
 
@@ -220,7 +288,8 @@ export default function ClinicSync() {
   // Patients
   // -------------------------------------------------------
   async function handleSavePatient(p) {
-    await supabase.from("patients").update({ name: p.name, age: p.age, contact: p.contact, notes: p.notes }).eq("id", p.id);
+    const { error } = await supabase.from("patients").update({ name: p.name, age: p.age, contact: p.contact, notes: p.notes }).eq("id", p.id);
+    if (error) { alert("Saving patient failed. Please try again."); return; }
     setPatients(patients.map(x => x.id === p.id ? p : x));
     setEditPatient(null);
   }
@@ -228,18 +297,16 @@ export default function ClinicSync() {
   // --- STAFF SLOT BLOCKING ---
   async function handleToggleBlockSlot(doctorId, date, slot, isCurrentlyBlocked, bookingId) {
     if (isCurrentlyBlocked) {
-      // Unblock: delete the ghost booking from Supabase
-      await supabase.from("bookings").delete().eq("id", bookingId);
+      const { error } = await supabase.from("bookings").delete().eq("id", bookingId);
+      if (error) { alert("Unblocking slot failed. Please try again."); return; }
       setBookings(bookings.filter(b => b.id !== bookingId));
     } else {
-      // Block: create a ghost booking in Supabase
       const { data, error } = await supabase
         .from("bookings")
         .insert({ doctor_id: doctorId, date: date, slot: slot, patient: "BLOCKED", username: "system" })
         .select().single();
-      if (!error && data) {
-        setBookings([...bookings, data]);
-      }
+      if (error) { alert("Blocking slot failed. Please try again."); return; }
+      if (data) setBookings([...bookings, data]);
     }
   }
 
@@ -257,7 +324,8 @@ export default function ClinicSync() {
       updatedDates = [...(doc.blocked_dates || []), date].filter((v, i, a) => a.indexOf(v) === i);
     }
     
-    await supabase.from("doctors").update({ blocked_dates: updatedDates }).eq("id", doctorId);
+    const { error } = await supabase.from("doctors").update({ blocked_dates: updatedDates }).eq("id", doctorId);
+    if (error) { alert("Updating blocked dates failed. Please try again."); return; }
     setDoctors(doctors.map(d => d.id === doctorId ? { ...d, blocked_dates: updatedDates } : d));
   }
 
