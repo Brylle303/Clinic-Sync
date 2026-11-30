@@ -256,7 +256,7 @@ export default function BookAppointment({
                 const d = new Date(monthYear, monthIndex, day);
                 const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                 
-                const dayBookings = bookings?.filter(b => b.doctor_id === staffDocId && b.date === dateStr && b.patient !== "BLOCKED") || [];
+                const dayBookings = bookings?.filter(b => b.doctor_id === staffDocId && b.date === dateStr && b.patient !== "BLOCKED" && b.status !== "cancelled") || [];
                 const isBlocked = isDateBlocked(staffDocId, dateStr);
 
                 return (
