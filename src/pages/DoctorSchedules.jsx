@@ -1,9 +1,6 @@
 import { useState } from "react";
+import { toLocalDate } from "../lib/dates";
 import "./DoctorSchedules.css";
-
-function toLocalDate(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 function formatBlockedDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);

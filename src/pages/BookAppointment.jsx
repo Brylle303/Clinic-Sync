@@ -1,36 +1,7 @@
 import { useState, useEffect } from "react";
 import { TODAY } from "../constants";
+import { CLINIC_HOURS, normalizeDoctorName, timeToMinutes, toLocalDate, getWeekStart } from "../lib/scheduling";
 import "./BookAppointment.css";
-
-function normalizeDoctorName(value = "") {
-  return value
-    .toLowerCase()
-    .replace(/^dr\.?\s*/i, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
-const CLINIC_HOURS = [
-  "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
-  "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM"
-];
-
-function timeToMinutes(time) {
-  const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(time);
-  if (!match) return Number.MAX_SAFE_INTEGER;
-
-  let hours = Number(match[1]) % 12;
-  if (match[3].toUpperCase() === "PM") hours += 12;
-  return hours * 60 + Number(match[2]);
-}
-
-function toLocalDate(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function getWeekStart(date) {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay());
-}
 
 export default function BookAppointment({
   doctors, selectedDoctor, setSelectedDoctor,

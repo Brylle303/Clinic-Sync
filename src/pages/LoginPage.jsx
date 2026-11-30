@@ -45,23 +45,23 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
         <form className="auth-card" onSubmit={handleSubmit}>
           
           <div className="input-group">
-            <label>Your email or username</label>
-            <input type="text" value={username} onChange={e => setUsername(e.target.value)} required />
+            <label htmlFor="username">Your email or username</label>
+            <input id="username" type="text" value={username} onChange={e => setUsername(e.target.value)} required />
           </div>
           <div className="input-group">
-            <label>Your password</label>
-            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <label htmlFor="password">Your password</label>
+            <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
 
           {mode === "register" && (
             <>
               <div className="input-group">
-                <label>Confirm Password</label>
-                <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+                <label htmlFor="confirmPassword">Confirm Password</label>
+                <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
               </div>
               <div className="input-group">
-                <label>Account Type</label>
-                <select value={role} onChange={e => setRole(e.target.value)} className="role-select">
+                <label htmlFor="role">Account Type</label>
+                <select id="role" value={role} onChange={e => setRole(e.target.value)} className="role-select">
                   <option value="patient">Patient</option>
                   <option value="staff">Staff</option>
                   <option value="doctor">Doctor</option>

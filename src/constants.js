@@ -4,7 +4,7 @@ export const DOCTORS = [
   { id: 3, name: "Dr. Clara Tan", specialty: "Internal Medicine", slots: ["9:30 AM", "10:30 AM", "2:30 PM"] },
 ];
 
-export const TODAY = new Date().toISOString().split("T")[0];
+export const TODAY = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`;
 
 export const colors = {
   bg: "#f0f4f8",

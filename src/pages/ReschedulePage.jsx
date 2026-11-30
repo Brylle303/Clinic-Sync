@@ -1,9 +1,6 @@
 import { useState, useEffect } from "react";
+import { toLocalDate } from "../lib/dates";
 import "./ReschedulePage.css";
-
-function toLocalDate(date) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
 
 export default function ReschedulePage({ 
   rescheduleTarget, rescheduleSlot, setRescheduleSlot, 
