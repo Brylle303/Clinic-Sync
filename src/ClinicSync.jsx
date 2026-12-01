@@ -18,11 +18,11 @@ export default function ClinicSync() {
 
   // Auth (persisted across refreshes - D-12)
   const [role, setRole] = useState(() => {
-    try { return localStorage.getItem("clinicsync_role") || null; } catch { return null; }
+    try { return sessionStorage.getItem("clinicsync_role") || null; } catch { return null; }
   });
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const raw = localStorage.getItem("clinicsync_user");
+      const raw = sessionStorage.getItem("clinicsync_user");
       return raw ? JSON.parse(raw) : null;
     } catch { return null; }
   });
@@ -49,6 +49,19 @@ export default function ClinicSync() {
 
   // Patient editing
   const [editPatient, setEditPatient] = useState(null);
+
+  // -------------------------------------------------------
+  // Clean up legacy persisted sessions from previous versions (localStorage)
+  // -------------------------------------------------------
+  useEffect(() => {
+    try {
+      Object.keys(localStorage).forEach((k) => {
+        if (k === "clinicsync_role" || k === "clinicsync_user" || k.startsWith("sb-")) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch { /* ignore storage errors */ }
+  }, []);
 
   // -------------------------------------------------------
   // Data fetchers
@@ -126,7 +139,7 @@ export default function ClinicSync() {
     
     setRole(data.role);
     setLoginError("");
-    try { localStorage.setItem("clinicsync_role", data.role); localStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
+    try { sessionStorage.setItem("clinicsync_role", data.role); sessionStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
     setCurrentUser(data);
   }
@@ -142,7 +155,7 @@ export default function ClinicSync() {
     if (error) { setRegisterError("Registration failed."); return; }
     setRole(data.role);
     setRegisterError("");
-    try { localStorage.setItem("clinicsync_role", data.role); localStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
+    try { sessionStorage.setItem("clinicsync_role", data.role); sessionStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
     setCurrentUser(data);
   }
@@ -150,7 +163,7 @@ export default function ClinicSync() {
   function handleLogout() {
     setRole(null);
     setDoctors([]); setBookings([]); setPatients([]);
-    try { localStorage.removeItem("clinicsync_role"); localStorage.removeItem("clinicsync_user"); } catch (err) { void err; }
+    try { sessionStorage.removeItem("clinicsync_role"); sessionStorage.removeItem("clinicsync_user"); } catch (err) { void err; }
     navigate("/");
     setCurrentUser(null);
   }
