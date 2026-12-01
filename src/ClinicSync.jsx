@@ -88,6 +88,7 @@ export default function ClinicSync() {
   useEffect(() => {
     if (!currentUser) return;
     // Data loading intentionally updates state after async Supabase requests.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDoctors().then(() => {
       fetchBookings();
     });
@@ -197,75 +198,17 @@ export default function ClinicSync() {
     // D-06: link booking to patient record by id when possible
     const matchedPatient = patients.find(p => p.name === patientName);
 
-    // If a cancelled booking exists for this slot, reuse it (frees the slot while
-    // preserving history when the DB partial unique index is in place).
-    const cancelledBooking = bookings.find(b =>
-      b.doctor_id === selectedDoctor &&
-      b.date === selectedDate &&
-      normalizeTime(b.slot) === normalizeTime(selectedSlot) &&
-      b.status === "cancelled"
-    );
+    let { data, error } = await supabase
+      .from("bookings")
+      .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
+      .select().single();
 
-    let data;
-    let error;
-
-    if (cancelledBooking) {
+    // Fallback if new columns (patient_id/status) are not present yet
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message || ""))) {
       ({ data, error } = await supabase
         .from("bookings")
-        .update({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
-        .eq("id", cancelledBooking.id)
-        .eq("status", "cancelled")
+        .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username })
         .select().single());
-    } else {
-      ({ data, error } = await supabase
-        .from("bookings")
-        .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
-        .select().single());
-
-      // Fallback if new columns (patient_id/status) are not present yet
-      if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message || ""))) {
-        ({ data, error } = await supabase
-          .from("bookings")
-          .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username })
-          .select().single());
-      }
-    }
-
-    // If insert hit the unique constraint, a cancelled row may exist in the DB
-    // (without the partial index). Reuse it instead of failing.
-    if (error && error.code === "23505") {
-      await fetchBookings();
-      const freshCancelled = (bookings || []).find(b =>
-        b.doctor_id === selectedDoctor &&
-        b.date === selectedDate &&
-        normalizeTime(b.slot) === normalizeTime(selectedSlot) &&
-        b.status === "cancelled"
-      );
-      // also check freshly fetched via state update timing: refetch above updates state async; re-query DB directly
-      if (!freshCancelled) {
-        const { data: dbRows } = await supabase
-          .from("bookings")
-          .select("*")
-          .eq("doctor_id", selectedDoctor)
-          .eq("date", selectedDate)
-          .eq("slot", selectedSlot);
-        const dbCancelled = (dbRows || []).find(b => b.status === "cancelled");
-        if (dbCancelled) {
-          ({ data, error } = await supabase
-            .from("bookings")
-            .update({ patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
-            .eq("id", dbCancelled.id)
-            .eq("status", "cancelled")
-            .select().single());
-        }
-      } else {
-        ({ data, error } = await supabase
-          .from("bookings")
-          .update({ patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
-          .eq("id", freshCancelled.id)
-          .eq("status", "cancelled")
-          .select().single());
-      }
     }
 
     if (error) {
@@ -273,11 +216,7 @@ export default function ClinicSync() {
       if (error.code === "23505") { setBookMsg("That slot is already booked."); await fetchBookings(); return; }
       setBookMsg("Booking failed."); return;
     }
-    // Update local state: replace reused cancelled row or append new one
-    setBookings(prev => {
-      const withoutCancelled = prev.filter(b => !(b.doctor_id === selectedDoctor && b.date === selectedDate && normalizeTime(b.slot) === normalizeTime(selectedSlot) && b.status === "cancelled"));
-      return [...withoutCancelled.filter(b => b.id !== data.id), data];
-    });
+    setBookings([...bookings, data]);
     setBookMsg(`✓ Appointment booked for ${patientName}!`);
     setSelectedSlot(null); setPatientName("");
   }
@@ -286,14 +225,10 @@ export default function ClinicSync() {
     // D-08: soft-delete, keep row with status='cancelled' for history
     const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", id);
     if (error) {
-      // fallback to delete if status column not present
-      const { error: delErr } = await supabase.from("bookings").delete().eq("id", id);
-      if (delErr) { alert("Cancel failed. Please try again."); return; }
-      setBookings(bookings.filter(b => b.id !== id));
+      alert("Cancel failed. Please try again.");
       return;
     }
-    // Keep the cancelled row in state (status updated) so history is preserved
-    // while isSlotBooked ignores cancelled rows, freeing the slot.
+    // Keep the row in state, only flipping its status
     setBookings(bookings.map(b => b.id === id ? { ...b, status: "cancelled" } : b));
   }
 
@@ -341,6 +276,7 @@ export default function ClinicSync() {
       .eq("id", rescheduleTarget.id);
 
     if (error) {
+      if (error.code === "23505") { setRescheduleError("That slot is already booked or blocked."); await fetchBookings(); return; }
       setRescheduleError("Reschedule failed. Please try again.");
       return;
     }
