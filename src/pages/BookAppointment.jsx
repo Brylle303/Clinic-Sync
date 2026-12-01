@@ -194,12 +194,12 @@ export default function BookAppointment({
                   <div className="time-label">{time}</div>
                   {weekDates.map(date => {
                     const booking = weekBookings.find(
-                      b => b.date === date && timeToMinutes(b.slot) === timeToMinutes(time)
-                    );
+                        b => b.date === date && timeToMinutes(b.slot) === timeToMinutes(time) && b.status !== "cancelled"
+                      );
                     const isBlockedDay = isDateBlocked(staffDocId, date);
                     
                     const isSlotManuallyBlocked = booking?.patient === "BLOCKED";
-                    const isRealBooking = booking && !isSlotManuallyBlocked;
+                    const isRealBooking = booking && !isSlotManuallyBlocked && booking.status !== "cancelled";
 
                     return (
                       <div 
