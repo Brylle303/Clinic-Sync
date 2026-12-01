@@ -66,8 +66,10 @@ export function createSmartSupabase(initial = {}) {
     return chain
   })
 
+  const realtimeChannel = { on: vi.fn(() => realtimeChannel), subscribe: vi.fn(() => realtimeChannel) }
+
   return {
-    supabase: { from },
+    supabase: { from, channel: vi.fn(() => realtimeChannel), removeChannel: vi.fn() },
     tables,
     setResult(table, verb, result) {
       getTable(table)[verb] = result

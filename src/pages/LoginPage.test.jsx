@@ -29,12 +29,12 @@ describe('LoginPage', () => {
     expect(onLogin).toHaveBeenCalledWith('alice', 'pass')
   })
 
-  it('switches to register and shows account type', async () => {
+  it('switches to register and shows patient-only note', async () => {
     const user = userEvent.setup()
     render(<LoginPage onLogin={vi.fn()} onRegister={vi.fn()} loginError="" registerError="" loading={false} />)
     await user.click(screen.getByText("Don't have an account?"))
     expect(screen.getByText('Register')).toBeInTheDocument()
-    expect(screen.getByLabelText(/Account Type/i)).toBeInTheDocument()
+    expect(screen.getByText(/New accounts are created as patient accounts/i)).toBeInTheDocument()
   })
 
   it('submits register', async () => {
@@ -46,6 +46,6 @@ describe('LoginPage', () => {
     await user.type(screen.getAllByLabelText(/Your password/i)[0], 'pass')
     await user.type(screen.getByLabelText(/Confirm Password/i), 'pass')
     await user.click(screen.getByText('Register'))
-    expect(onRegister).toHaveBeenCalledWith('newuser', 'pass', 'pass', 'patient')
+    expect(onRegister).toHaveBeenCalledWith('newuser', 'pass', 'pass')
   })
 })

@@ -8,7 +8,7 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("patient"); 
+ 
   
   function handleSubmit(e) {
     e.preventDefault();
@@ -16,7 +16,7 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
     if (mode === "login") {
       onLogin(username, password);
     } else if (mode === "register") {
-      onRegister(username, password, confirmPassword, role);
+      onRegister(username, password, confirmPassword);
     }
   }
 
@@ -59,14 +59,7 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
                 <label htmlFor="confirmPassword">Confirm Password</label>
                 <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
               </div>
-              <div className="input-group">
-                <label htmlFor="role">Account Type</label>
-                <select id="role" value={role} onChange={e => setRole(e.target.value)} className="role-select">
-                  <option value="patient">Patient</option>
-                  <option value="staff">Staff</option>
-                  <option value="doctor">Doctor</option>
-                </select>
-              </div>
+              <p className="register-note">New accounts are created as patient accounts. Staff and doctor accounts are created by clinic management.</p>
             </>
           )}
 

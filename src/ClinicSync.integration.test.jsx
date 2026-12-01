@@ -8,7 +8,7 @@ import { doctors } from './test/fixtures/doctors'
 import { bookings } from './test/fixtures/bookings'
 import { patients, users } from './test/fixtures/bookings'
 
-vi.mock('./supabase', () => ({ supabase: { from: vi.fn() } }))
+vi.mock('./supabase', () => ({ supabase: { from: vi.fn(), channel: vi.fn(), removeChannel: vi.fn() } }))
 import { supabase as supabaseMock } from './supabase'
 
 describe('ClinicSync integration', () => {
@@ -22,6 +22,8 @@ describe('ClinicSync integration', () => {
       patients: { select: { data: patients, error: null } },
     })
     supabaseMock.from = smart.supabase.from
+    supabaseMock.channel = smart.supabase.channel
+    supabaseMock.removeChannel = smart.supabase.removeChannel
   })
 
   it('renders landing when unauthenticated', () => {
@@ -84,6 +86,7 @@ describe('ClinicSync integration', () => {
 
   it('patient can cancel a booking', async () => {
     smart.setResult('users', 'select', { data: users[0], error: null })
+    smart.setResult('bookings', 'update', { data: [bookings[0]], error: null })
     smart.setResult('bookings', 'delete', { data: null, error: null })
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={['/login']}><ClinicSync /></MemoryRouter>)

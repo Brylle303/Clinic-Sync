@@ -7,4 +7,5 @@ process.env.VITE_SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || 'test
 
 beforeEach(() => {
   vi.clearAllMocks()
+  try { sessionStorage.clear(); localStorage.clear() } catch { /* ignore */ }
 })
