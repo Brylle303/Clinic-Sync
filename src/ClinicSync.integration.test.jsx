@@ -66,7 +66,7 @@ describe('ClinicSync integration', () => {
 
   it('patient can book an appointment', async () => {
     smart.setResult('users', 'select', { data: users[0], error: null })
-    smart.setResult('bookings', 'insert', { data: { id: 99, doctor_id: 1, date: '2026-11-30', slot: '3:00 PM', patient: 'alice', username: 'alice' }, error: null })
+    smart.setResult('bookings', 'insert', { data: { id: 99, doctor_id: 1, date: '2026-11-30', slot: '3:00 PM', patient: 'alice', username: 'alice', status: 'booked' }, error: null })
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={['/login']}><ClinicSync /></MemoryRouter>)
     await user.type(screen.getByLabelText(/Your email or username/i), 'alice')
@@ -87,7 +87,6 @@ describe('ClinicSync integration', () => {
   it('patient can cancel a booking', async () => {
     smart.setResult('users', 'select', { data: users[0], error: null })
     smart.setResult('bookings', 'update', { data: [bookings[0]], error: null })
-    smart.setResult('bookings', 'delete', { data: null, error: null })
     const user = userEvent.setup()
     render(<MemoryRouter initialEntries={['/login']}><ClinicSync /></MemoryRouter>)
     await user.type(screen.getByLabelText(/Your email or username/i), 'alice')

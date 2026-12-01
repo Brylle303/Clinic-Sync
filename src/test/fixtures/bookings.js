@@ -1,7 +1,7 @@
 export const bookings = [
-  { id: 10, doctor_id: 1, date: "2026-11-30", slot: "9:00 AM", patient: "alice", username: "alice" },
+  { id: 10, doctor_id: 1, date: "2026-11-30", slot: "9:00 AM", patient: "alice", username: "alice", status: "booked" },
   { id: 11, doctor_id: 1, date: "2026-11-30", slot: "10:00 AM", patient: "BLOCKED", username: "system" },
-  { id: 12, doctor_id: 2, date: "2026-12-01", slot: "8:00 AM", patient: "bob", username: "bob" },
+  { id: 12, doctor_id: 2, date: "2026-12-01", slot: "8:00 AM", patient: "bob", username: "bob", status: "booked" },
 ]
 
 export const patients = [

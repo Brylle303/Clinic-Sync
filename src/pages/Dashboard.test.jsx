@@ -26,6 +26,12 @@ describe('Dashboard', () => {
     expect(screen.queryByText('BLOCKED')).not.toBeInTheDocument()
   })
 
+  it('excludes cancelled bookings', () => {
+    const cancelled = [{ ...bookings[0], status: 'cancelled' }]
+    render(<Dashboard doctors={doctors} bookings={cancelled} onReschedule={vi.fn()} onCancel={vi.fn()} getDoctorName={getDoctorName} currentUser={{ username: 'alice' }} role="patient" />)
+    expect(screen.getByText('No appointments booked yet.')).toBeInTheDocument()
+  })
+
   it('shows Available Doctors for patient', () => {
     render(<Dashboard doctors={doctors} bookings={[]} onReschedule={vi.fn()} onCancel={vi.fn()} getDoctorName={getDoctorName} currentUser={{ username: 'alice' }} role="patient" />)
     expect(screen.getByText('Available Doctors')).toBeInTheDocument()
