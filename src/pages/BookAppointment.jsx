@@ -199,7 +199,7 @@ export default function BookAppointment({
                     const isBlockedDay = isDateBlocked(staffDocId, date);
                     
                     const isSlotManuallyBlocked = booking?.patient === "BLOCKED";
-                    const isRealBooking = booking && !isSlotManuallyBlocked;
+                    const isRealBooking = booking && !isSlotManuallyBlocked && booking.status !== "cancelled";
 
                     return (
                       <div 
