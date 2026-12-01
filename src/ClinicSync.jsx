@@ -182,7 +182,8 @@ export default function ClinicSync() {
   }
   function isSlotBooked(doctorId, date, slot) {
     const n = normalizeTime(slot);
-    return bookings.some(b => b.doctor_id === doctorId && b.date === date && normalizeTime(b.slot) === n);
+    // Cancelled bookings free the slot, so they are ignored here.
+    return bookings.some(b => b.doctor_id === doctorId && b.date === date && normalizeTime(b.slot) === n && b.status !== "cancelled");
   }
   const isSlotBookedNormalized = isSlotBooked;
   function isDateBlocked(doctorId, date) {
@@ -196,6 +197,7 @@ export default function ClinicSync() {
     if (isDateBlocked(selectedDoctor, selectedDate)) { setBookMsg("Doctor is unavailable on that date."); return; }
     // D-06: link booking to patient record by id when possible
     const matchedPatient = patients.find(p => p.name === patientName);
+
     let { data, error } = await supabase
       .from("bookings")
       .insert({ doctor_id: selectedDoctor, date: selectedDate, slot: selectedSlot, patient: patientName, username: currentUser.username, patient_id: matchedPatient?.id ?? null, status: "booked" })
@@ -223,11 +225,11 @@ export default function ClinicSync() {
     // D-08: soft-delete, keep row with status='cancelled' for history
     const { error } = await supabase.from("bookings").update({ status: "cancelled" }).eq("id", id);
     if (error) {
-      // fallback to delete if status column not present
-      const { error: delErr } = await supabase.from("bookings").delete().eq("id", id);
-      if (delErr) { alert("Cancel failed. Please try again."); return; }
+      alert("Cancel failed. Please try again.");
+      return;
     }
-    setBookings(bookings.filter(b => b.id !== id));
+    // Keep the row in state, only flipping its status
+    setBookings(bookings.map(b => b.id === id ? { ...b, status: "cancelled" } : b));
   }
 
   function handleReschedule(booking) {
@@ -260,7 +262,8 @@ export default function ClinicSync() {
       b => b.id !== rescheduleTarget.id &&
         b.doctor_id === doctorId &&
         b.date === targetDate &&
-        b.slot === targetSlot
+        normalizeTime(b.slot) === normalizeTime(targetSlot) &&
+        b.status !== "cancelled"
     );
     if (isTaken) {
       setRescheduleError("That slot is already booked or blocked.");
@@ -273,6 +276,7 @@ export default function ClinicSync() {
       .eq("id", rescheduleTarget.id);
 
     if (error) {
+      if (error.code === "23505") { setRescheduleError("That slot is already booked or blocked."); await fetchBookings(); return; }
       setRescheduleError("Reschedule failed. Please try again.");
       return;
     }
