@@ -45,7 +45,7 @@ export default function ReschedulePage({
         <div className="current-details">
           <div className="detail-group">
             <span className="detail-label">Doctor</span>
-            <span className="detail-value">Dr. {doctor.name}</span>
+            <span className="detail-value">{doctor.name}</span>
           </div>
           <div className="detail-group">
             <span className="detail-label">Date</span>
