@@ -4,7 +4,12 @@ export const DOCTORS = [
   { id: 3, name: "Dr. Clara Tan", specialty: "Internal Medicine", slots: ["9:30 AM", "10:30 AM", "2:30 PM"] },
 ];
 
-export const TODAY = new Date().toISOString().split("T")[0];
+// Local calendar date (clinic timezone) instead of UTC to avoid off-by-one near midnight (D-01)
+export function getToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export const TODAY = getToday();
 
 export const colors = {
   bg: "#f0f4f8",

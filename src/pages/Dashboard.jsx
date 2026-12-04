@@ -13,6 +13,7 @@ export default function Dashboard({ doctors, bookings, onReschedule, onCancel, g
   
   const visibleBookings = bookings.filter(b => {
     if (b.patient === "BLOCKED") return false;
+    if (b.status === "cancelled") return false;
     if (role === "patient") return b.username === currentUser?.username;
     if (role === "doctor") return myDoctor != null && String(b.doctor_id) === String(myDoctor.id);
     return true;
