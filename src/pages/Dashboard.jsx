@@ -9,11 +9,12 @@ const LinkIcon = () => (
   </svg>
 );
 
-export default function Dashboard({ doctors, bookings, onReschedule, onCancel, getDoctorName, currentUser, role }) {
+export default function Dashboard({ doctors, bookings, onReschedule, onCancel, getDoctorName, currentUser, role, myDoctor }) {
   
   const visibleBookings = bookings.filter(b => {
     if (b.patient === "BLOCKED") return false;
     if (role === "patient") return b.username === currentUser?.username;
+    if (role === "doctor") return myDoctor != null && String(b.doctor_id) === String(myDoctor.id);
     return true;
   });
 

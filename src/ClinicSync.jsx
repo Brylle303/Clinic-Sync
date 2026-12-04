@@ -264,6 +264,14 @@ export default function ClinicSync() {
   // -------------------------------------------------------
   // Layout
   // -------------------------------------------------------
+  // Doctor accounts are linked to their doctor record by user_id or username only (no guessing).
+  const myDoctor = role === "doctor"
+    ? doctors.find(d =>
+        (d.user_id != null && String(d.user_id) === String(currentUser?.id)) ||
+        (d.username && d.username === currentUser?.username)
+      ) ?? null
+    : null;
+
   let navItems = [];
   if (role === "patient") {
     navItems = [["dashboard", "/dashboard", "Dashboard"], ["book", "/book", "Booking"]];
@@ -316,10 +324,10 @@ export default function ClinicSync() {
       <div className="main-content">
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
-          <Route path="/dashboard" element={<Dashboard doctors={doctors} bookings={bookings} onReschedule={handleReschedule} onCancel={handleCancel} getDoctorName={getDoctorName} currentUser={currentUser} role={role} />} />
+          <Route path="/dashboard" element={<Dashboard doctors={doctors} bookings={bookings} onReschedule={handleReschedule} onCancel={handleCancel} getDoctorName={getDoctorName} currentUser={currentUser} role={role} myDoctor={myDoctor} />} />
           
           {(role === "patient" || role === "doctor") && (
-             <Route path="/book" element={<BookAppointment doctors={doctors} selectedDoctor={selectedDoctor} setSelectedDoctor={setSelectedDoctor} selectedDate={selectedDate} setSelectedDate={setSelectedDate} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlot} patientName={patientName} setPatientName={setPatientName} bookMsg={bookMsg} setBookMsg={setBookMsg} isSlotBooked={isSlotBooked} isDateBlocked={isDateBlocked} onBook={handleBook} currentUser={currentUser} role={role} bookings={bookings} onCancel={handleCancel} onReschedule={handleReschedule} onToggleBlockSlot={handleToggleBlockSlot} onToggleBlockDay={handleToggleBlockDay} />} />
+             <Route path="/book" element={<BookAppointment doctors={doctors} selectedDoctor={selectedDoctor} setSelectedDoctor={setSelectedDoctor} selectedDate={selectedDate} setSelectedDate={setSelectedDate} selectedSlot={selectedSlot} setSelectedSlot={setSelectedSlot} patientName={patientName} setPatientName={setPatientName} bookMsg={bookMsg} setBookMsg={setBookMsg} isSlotBooked={isSlotBooked} isDateBlocked={isDateBlocked} onBook={handleBook} currentUser={currentUser} role={role} bookings={bookings} onCancel={handleCancel} onReschedule={handleReschedule} onToggleBlockSlot={handleToggleBlockSlot} onToggleBlockDay={handleToggleBlockDay} myDoctor={myDoctor} />} />
           )}
 
           {role === "staff" && (
@@ -327,7 +335,7 @@ export default function ClinicSync() {
           )}
 
           {role === "doctor" && (
-             <Route path="/schedule" element={<DoctorSchedules doctors={doctors} onUpdateSlots={handleUpdateSlots} onToggleBlockDay={handleToggleBlockDay} />} />
+             <Route path="/schedule" element={<DoctorSchedules myDoctor={myDoctor} onUpdateSlots={handleUpdateSlots} onToggleBlockDay={handleToggleBlockDay} />} />
           )}
 
           <Route path="/reschedule" element={rescheduleTarget ? <ReschedulePage rescheduleTarget={rescheduleTarget} rescheduleSlot={rescheduleSlot} setRescheduleSlot={setRescheduleSlot} isSlotBooked={isSlotBooked} onConfirm={confirmReschedule} onCancel={() => { setRescheduleError(""); navigate("/dashboard"); }} doctors={doctors} rescheduleError={rescheduleError} setRescheduleError={setRescheduleError} /> : <Navigate to="/dashboard" />} />

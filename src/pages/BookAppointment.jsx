@@ -2,13 +2,6 @@ import { useState, useEffect } from "react";
 import { TODAY } from "../constants";
 import "./BookAppointment.css";
 
-function normalizeDoctorName(value = "") {
-  return value
-    .toLowerCase()
-    .replace(/^dr\.?\s*/i, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
 const CLINIC_HOURS = [
   "07:00 AM", "08:00 AM", "09:00 AM", "10:00 AM", "11:00 AM", "12:00 PM",
   "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM", "05:00 PM", "06:00 PM", "07:00 PM", "08:00 PM"
@@ -37,7 +30,7 @@ export default function BookAppointment({
   selectedDate, setSelectedDate, selectedSlot, setSelectedSlot,
   patientName, setPatientName, bookMsg, setBookMsg,
   isSlotBooked, isDateBlocked, onBook, currentUser, role, 
-  bookings, onCancel, onReschedule, onToggleBlockSlot, onToggleBlockDay
+  bookings, onCancel, onReschedule, onToggleBlockSlot, onToggleBlockDay, myDoctor
 }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [dayOffset, setDayOffset] = useState(0); 
@@ -47,7 +40,6 @@ export default function BookAppointment({
   const [monthOffset, setMonthOffset] = useState(0);
   
   const [activeActionMenu, setActiveActionMenu] = useState(null);
-  const [selectedDocId, setSelectedDocId] = useState(null);
 
   useEffect(() => {
     if (role === "patient" && currentUser?.username && !patientName) {
@@ -80,12 +72,17 @@ export default function BookAppointment({
 
   // --- STAFF VIEW COMPONENTS ---
   if (role === "doctor") {
-    const matchedDoctor = doctors.find(doc =>
-      (doc.username && doc.username === currentUser?.username) ||
-      (doc.user_id && doc.user_id === currentUser?.id) ||
-      normalizeDoctorName(doc.name) === normalizeDoctorName(currentUser?.username)
-    );
-    const staffDocId = selectedDocId ?? matchedDoctor?.id ?? doctors[0]?.id;
+    if (!myDoctor) {
+      return (
+        <div className="book-wrapper staff-schedule-wrapper">
+          <div className="dash-header">
+            <h1>Schedule Manager</h1>
+            <p>No doctor profile is linked to this account. Please contact clinic management.</p>
+          </div>
+        </div>
+      );
+    }
+    const staffDocId = myDoctor.id;
 
     const getWeekDates = () => {
       const dates = [];
@@ -132,23 +129,6 @@ export default function BookAppointment({
         <div className="dash-header">
           <h1>Schedule Manager</h1>
           <p>Manage appointments and availability for your clinic.</p>
-        </div>
-
-        <div className="staff-doc-selector">
-          <label htmlFor="schedule-doctor-select">Select a Doctor to Manage:</label>
-          <select
-            id="schedule-doctor-select"
-            value={staffDocId ?? ""}
-            onChange={(e) => {
-              const doc = doctors.find(d => String(d.id) === e.target.value);
-              setSelectedDocId(doc ? doc.id : e.target.value);
-              setActiveActionMenu(null);
-            }}
-          >
-            {doctors.map(doc => (
-              <option key={doc.id} value={doc.id}>{doc.name} ({doc.specialty})</option>
-            ))}
-          </select>
         </div>
 
         <div className="staff-controls">
