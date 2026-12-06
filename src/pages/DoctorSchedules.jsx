@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { toLocalDate } from "../lib/dates";
 import "./DoctorSchedules.css";
+
+function toLocalDate(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 function formatBlockedDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);
@@ -11,13 +14,11 @@ function formatBlockedDate(dateString) {
   });
 }
 
-export default function DoctorSchedules({ doctors, onUpdateSlots, onToggleBlockDay }) {
-  const [selectedDocId, setSelectedDocId] = useState(null);
+export default function DoctorSchedules({ myDoctor, onUpdateSlots, onToggleBlockDay }) {
   const [newSlot, setNewSlot] = useState("09:00 AM");
   const [blockDate, setBlockDate] = useState(() => toLocalDate());
 
-  const activeDocId = selectedDocId ?? doctors[0]?.id ?? "";
-  const selectedDoctor = doctors.find(d => String(d.id) === String(activeDocId));
+  const selectedDoctor = myDoctor;
   const blockedDates = selectedDoctor?.blocked_dates || [];
   const isBlockDateBlocked = blockedDates.includes(blockDate);
 
@@ -53,14 +54,9 @@ export default function DoctorSchedules({ doctors, onUpdateSlots, onToggleBlockD
       </div>
 
       <div className="shift-card">
-        <div className="shift-doc-selector">
-          <label>Select a Doctor to Manage:</label>
-          <select value={activeDocId} onChange={e => setSelectedDocId(e.target.value)}>
-            {doctors.map(doc => (
-              <option key={doc.id} value={doc.id}>{doc.name} ({doc.specialty})</option>
-            ))}
-          </select>
-        </div>
+        {!selectedDoctor && (
+          <p className="empty-text">No doctor profile is linked to this account. Please contact clinic management.</p>
+        )}
 
         {selectedDoctor && (
           <>

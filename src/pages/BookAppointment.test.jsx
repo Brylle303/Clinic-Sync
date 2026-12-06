@@ -26,6 +26,7 @@ const baseProps = {
   onReschedule: vi.fn(),
   onToggleBlockSlot: vi.fn(),
   onToggleBlockDay: vi.fn(),
+  myDoctor: null,
 }
 
 describe('BookAppointment (patient)', () => {
@@ -88,22 +89,39 @@ describe('BookAppointment (patient)', () => {
 })
 
 describe('BookAppointment (doctor view)', () => {
-  it('renders schedule manager', () => {
-    render(<BookAppointment {...baseProps} role="doctor" currentUser={{ username: 'marco', id: 2 }} doctors={doctors} />)
+  const doctorProps = {
+    ...baseProps,
+    role: 'doctor',
+    currentUser: { username: 'marco', id: 2 },
+    doctors,
+    myDoctor: doctors[1],
+  }
+
+  it('renders schedule manager for the linked doctor', () => {
+    render(<BookAppointment {...doctorProps} />)
     expect(screen.getByText('Schedule Manager')).toBeInTheDocument()
+    expect(screen.queryByText('No doctor profile is linked to this account. Please contact clinic management.')).not.toBeInTheDocument()
   })
 
-  it('shows doctor selector and view toggles', () => {
-    render(<BookAppointment {...baseProps} role="doctor" currentUser={{ username: 'marco', id: 2 }} doctors={doctors} />)
+  it('shows view toggles without a doctor selector', () => {
+    render(<BookAppointment {...doctorProps} />)
     expect(screen.getByText('Monthly')).toBeInTheDocument()
     expect(screen.getByText('Weekly')).toBeInTheDocument()
+    // Doctors can no longer manage other doctors' schedules.
+    expect(screen.queryByText('Select a Doctor to Manage:')).not.toBeInTheDocument()
   })
 
   it('switches to weekly view', async () => {
     const user = userEvent.setup()
-    render(<BookAppointment {...baseProps} role="doctor" currentUser={{ username: 'marco', id: 2 }} doctors={doctors} />)
+    render(<BookAppointment {...doctorProps} />)
     await user.click(screen.getByText('Weekly'))
     // week nav appears
     expect(screen.getByText('This Week')).toBeInTheDocument()
+  })
+
+  it('shows a message when the account has no linked doctor profile', () => {
+    render(<BookAppointment {...doctorProps} myDoctor={null} />)
+    expect(screen.getByText('No doctor profile is linked to this account. Please contact clinic management.')).toBeInTheDocument()
+    expect(screen.queryByText('Monthly')).not.toBeInTheDocument()
   })
 })

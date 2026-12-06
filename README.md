@@ -29,8 +29,8 @@ ClinicSync is a single-page React application backed by Supabase. It lets patien
 
 ### Doctor
 
-- Dashboard of appointments
-- Schedule manager with weekly and monthly calendar views
+- Dashboard showing only the appointments for the signed-in doctor
+- Schedule manager with weekly and monthly calendar views (own schedule only)
 - Block or unblock days and individual time slots in the weekly schedule grid
 - Reschedule or cancel bookings
 - Shift manager to add or remove standard time slots
@@ -76,12 +76,57 @@ npm run dev
 
 ### Available Scripts
 
-| Command           | Description                            |
-| ----------------- | -------------------------------------- |
-| `npm run dev`     | Start the Vite development server      |
-| `npm run build`   | Build the production bundle to `dist/` |
-| `npm run preview` | Preview the production build locally   |
-| `npm run lint`    | Run ESLint across the project          |
+| Command                 | Description                                      |
+| ----------------------- | ------------------------------------------------ |
+| `npm run dev`           | Start the Vite development server                |
+| `npm run build`         | Build the production bundle to `dist/`           |
+| `npm run preview`       | Preview the production build locally             |
+| `npm run lint`          | Run ESLint across the project                    |
+| `npm test`              | Run unit/integration tests in watch mode         |
+| `npm run test:run`      | Run the unit/integration suite once (CI mode)    |
+| `npm run test:coverage` | Run tests and write an HTML coverage report      |
+| `npm run test:report`   | Write JUnit XML + styled HTML test report        |
+| `npm run test:collect`  | Copy all reports into `reports/` + build dashboard |
+| `npm run test:all`      | Run every test suite and rebuild `reports/`      |
+| `npm run test:e2e`      | Run Playwright browser tests                     |
+| `npm run test:e2e:report` | Open the last Playwright HTML report           |
+
+## Testing
+
+The project has three layers of automated checks:
+
+1. **Unit tests** for pure logic in `src/lib/` (booking rules, date helpers, scheduling).
+2. **Component/integration tests** in `src/pages/` and `src/ClinicSync.integration.test.jsx`, using Vitest, React Testing Library, and a smart Supabase mock.
+3. **End-to-end smoke tests** in `e2e/`, using Playwright against the running Vite app.
+
+Run everything from the project root:
+
+```bash
+npm run test:run      # unit + integration
+npm run test:coverage # same, plus coverage
+npm run test:e2e      # browser smoke tests
+npm run lint          # static analysis
+npm run build         # production build sanity check
+```
+
+To generate and view every report in one place:
+
+```bash
+npm run test:all
+start reports/index.html   # Windows
+# macOS: open reports/index.html
+```
+
+`reports/index.html` is the single entry point. It links to:
+
+- `reports/vitest-report.html` — styled unit/integration results
+- `reports/coverage/index.html` — code coverage by file
+- `reports/playwright/index.html` — end-to-end browser results
+- `reports/vitest-junit.xml` — machine-readable JUnit results
+- `reports/vitest-results.txt` — plain-text summary
+
+`npm run test:all` runs coverage, Playwright, and the Vitest report, then copies everything into `reports/`. If the reports already exist and you only want to rebuild the dashboard, run `npm run test:collect`. The `reports/` folder is gitignored.
+Coverage output is also printed in the terminal after `npm run test:coverage`.
 
 ## Environment Variables
 

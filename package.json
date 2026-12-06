@@ -12,7 +12,10 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:report": "playwright show-report"
+    "test:e2e:report": "playwright show-report",
+    "test:report": "vitest run --reporter=junit --outputFile=reports/vitest-junit.xml && node scripts/generate-test-report.mjs",
+    "test:collect": "node scripts/collect-test-reports.mjs",
+    "test:all": "npm run test:coverage && npm run test:e2e && npm run test:report && npm run test:collect"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",

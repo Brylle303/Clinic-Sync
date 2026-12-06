@@ -49,6 +49,18 @@ describe('Dashboard', () => {
     expect(screen.getByText('No appointments booked yet.')).toBeInTheDocument()
   })
 
+  it('doctor sees only bookings for their own doctor record', () => {
+    const { container } = render(<Dashboard doctors={doctors} bookings={bookings} onReschedule={vi.fn()} onCancel={vi.fn()} getDoctorName={getDoctorName} currentUser={{ username: 'marco', id: 2 }} role="doctor" myDoctor={doctors[1]} />)
+    const aptNames = Array.from(container.querySelectorAll('.apt-name')).map(n => n.textContent)
+    expect(aptNames).toEqual(['bob'])
+    expect(aptNames).not.toContain('alice')
+  })
+
+  it('doctor with no linked profile sees no appointments', () => {
+    render(<Dashboard doctors={doctors} bookings={bookings} onReschedule={vi.fn()} onCancel={vi.fn()} getDoctorName={getDoctorName} currentUser={{ username: 'ghost', id: 99 }} role="doctor" myDoctor={null} />)
+    expect(screen.getByText('No appointments booked yet.')).toBeInTheDocument()
+  })
+
   it('calls onReschedule and onCancel', async () => {
     const onReschedule = vi.fn()
     const onCancel = vi.fn()
