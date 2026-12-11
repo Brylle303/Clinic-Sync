@@ -45,19 +45,19 @@ export default function LoginPage({ onLogin, onRegister, loginError, registerErr
         <form className="auth-card" onSubmit={handleSubmit}>
           
           <div className="input-group">
-            <label htmlFor="username">Your email or username</label>
-            <input id="username" type="text" value={username} onChange={e => setUsername(e.target.value)} required />
+            <label>Your email or username</label>
+            <input type="text" value={username} onChange={e => setUsername(e.target.value)} required />
           </div>
           <div className="input-group">
-            <label htmlFor="password">Your password</label>
-            <input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <label>Your password</label>
+            <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
           </div>
 
           {mode === "register" && (
             <>
               <div className="input-group">
-                <label htmlFor="confirmPassword">Confirm Password</label>
-                <input id="confirmPassword" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
+                <label>Confirm Password</label>
+                <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
               </div>
               <p className="register-note">New accounts are created as patient accounts. Staff and doctor accounts are created by clinic management.</p>
             </>

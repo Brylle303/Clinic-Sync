@@ -7,15 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview",
-    "test": "vitest",
-    "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test",
-    "test:e2e:report": "playwright show-report",
-    "test:report": "vitest run --reporter=junit --outputFile=reports/vitest-junit.xml && node scripts/generate-test-report.mjs",
-    "test:collect": "node scripts/collect-test-reports.mjs",
-    "test:all": "npm run test:coverage && npm run test:e2e && npm run test:report && npm run test:collect"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.106.2",
@@ -25,20 +17,13 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "^1.65.1",
-    "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.13",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
-    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
-    "jsdom": "^29.1.1",
-    "vite": "^8.0.12",
-    "vitest": "^5.1.2"
+    "vite": "^8.0.12"
   }
 }

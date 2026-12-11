@@ -10,11 +10,30 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
-coverage
-playwright-report
-test-results
-reports
 *.local
+
+# Test results & reports
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.vitest/
+junit.xml
+*.junit.xml
+
+# Load-test scripts in reports/ stay versioned; results do not
+reports/coverage/
+reports/playwright/
+reports/*.html
+reports/*.png
+reports/*.xml
+reports/vitest-results.txt
+reports/.last-run.json
+
+# Build cache
+.vite/
+*.tsbuildinfo
 
 # Environment files
 .env
@@ -26,6 +45,7 @@ reports
 !.vscode/extensions.json
 .idea
 .DS_Store
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj

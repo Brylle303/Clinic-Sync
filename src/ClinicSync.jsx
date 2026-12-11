@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { TODAY } from "./constants";
 import { supabase } from "./supabase";
+import { usernameToEmail, USERNAME_PATTERN } from "./auth";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
 import Dashboard from "./pages/Dashboard";
@@ -12,20 +13,50 @@ import PatientRecords from "./pages/PatientRecords";
 import DoctorSchedules from "./pages/DoctorSchedules";
 import ReschedulePage from "./pages/ReschedulePage";
 
+// Apply one realtime change (INSERT / UPDATE / DELETE) to a list of rows keyed by id.
+function applyChange(list, payload) {
+  const { eventType, new: next, old } = payload;
+  if (eventType === "DELETE") return list.filter(r => r.id !== old.id);
+  const i = list.findIndex(r => r.id === next.id);
+  if (i === -1) return [...list, next];
+  const copy = list.slice();
+  copy[i] = next;
+  return copy;
+}
+
+// Doctor accounts are linked to their doctor record by user_id or username only (no guessing).
+function findMyDoctor(doctors, user) {
+  if (!user) return null;
+  return doctors.find(d =>
+    (d.user_id != null && String(d.user_id) === String(user.id)) ||
+    (d.username && d.username === user.username)
+  ) ?? null;
+}
+
+// The signed-in user's profile row. Row Level Security only ever returns the caller's own
+// row, so the auth_id filter is belt and braces. The password column is never selected.
+async function fetchProfile(authId) {
+  const { data } = await supabase
+    .from("users")
+    .select("id, username, role")
+    .eq("auth_id", authId)
+    .maybeSingle();
+  return data ?? null;
+}
+
+function sortByDate(rows) {
+  return [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
 export default function ClinicSync() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Auth (persisted across refreshes - D-12)
-  const [role, setRole] = useState(() => {
-    try { return sessionStorage.getItem("clinicsync_role") || null; } catch { return null; }
-  });
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const raw = sessionStorage.getItem("clinicsync_user");
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  });
+  // Auth. The signed-in user comes from a Supabase Auth session, which is kept across
+  // page refreshes (D-12). currentUser is the profile row { id, username, role }.
+  const [role, setRole] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false); // false until a saved session has been checked
   const [loginError, setLoginError] = useState("");
   const [registerError, setRegisterError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,6 +65,7 @@ export default function ClinicSync() {
   const [doctors, setDoctors] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [patients, setPatients] = useState([]);
+  const [takenSlots, setTakenSlots] = useState([]); // patients only: { doctor_id, date, slot }
 
   // Booking form
   const [selectedDoctor, setSelectedDoctor] = useState(null);
@@ -51,7 +83,8 @@ export default function ClinicSync() {
   const [editPatient, setEditPatient] = useState(null);
 
   // -------------------------------------------------------
-  // Clean up legacy persisted sessions from previous versions (localStorage)
+  // Clean up legacy persisted sessions from previous versions. Older builds saved the whole
+  // user row, including the plain-text password (D-02), in the browser; remove it.
   // -------------------------------------------------------
   useEffect(() => {
     try {
@@ -61,6 +94,46 @@ export default function ClinicSync() {
         }
       });
     } catch { /* ignore storage errors */ }
+    try {
+      sessionStorage.removeItem("clinicsync_role");
+      sessionStorage.removeItem("clinicsync_user");
+    } catch { /* ignore storage errors */ }
+  }, []);
+
+  // -------------------------------------------------------
+  // Restore a saved session on load (D-12) and react to sign-out / expired sessions
+  // -------------------------------------------------------
+  useEffect(() => {
+    let active = true;
+
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        const profile = await fetchProfile(session.user.id);
+        if (!active) return;
+        if (profile) {
+          setRole(profile.role);
+          setCurrentUser(profile);
+        } else {
+          await supabase.auth.signOut(); // signed in, but no ClinicSync profile
+        }
+      }
+      if (active) setAuthReady(true);
+    })();
+
+    // Keep this callback synchronous; Supabase advises against awaiting its own calls here.
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setRole(null);
+        setCurrentUser(null);
+        setDoctors([]); setBookings([]); setPatients([]); setTakenSlots([]);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
   // -------------------------------------------------------
@@ -72,9 +145,28 @@ export default function ClinicSync() {
     return data;
   }
 
-  async function fetchBookings() {
-    const { data } = await supabase.from("bookings").select("*").order("date", { ascending: true });
+  // D-13: each role only asks for the bookings it is allowed to see.
+  //   patient -> their own bookings
+  //   doctor  -> bookings of their own doctor record
+  //   staff   -> all bookings (they manage the whole clinic)
+  // Row Level Security (supabase/migrations/003_rls.sql) enforces the same rule on the
+  // server; these filters keep the app from even requesting what it must not show.
+  async function fetchBookings(doctorId) {
+    let query = supabase.from("bookings").select("*").order("date", { ascending: true });
+    if (currentUser?.role === "patient") query = query.eq("username", currentUser.username);
+    if (currentUser?.role === "doctor") {
+      if (doctorId == null) { setBookings([]); return; }
+      query = query.eq("doctor_id", doctorId);
+    }
+    const { data } = await query;
     if (data) setBookings(data);
+  }
+
+  // D-13: patients still need to know which slots are taken, but not by whom. The
+  // booking_availability view exposes only doctor_id, date and slot.
+  async function fetchTakenSlots() {
+    const { data } = await supabase.from("booking_availability").select("*");
+    if (data) setTakenSlots(data);
   }
 
   async function fetchPatients() {
@@ -87,85 +179,152 @@ export default function ClinicSync() {
   // -------------------------------------------------------
   useEffect(() => {
     if (!currentUser) return;
-    // Data loading intentionally updates state after async Supabase requests.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchDoctors().then(() => {
-      fetchBookings();
-    });
-    if (currentUser.role === "staff") fetchPatients();
+    const userRole = currentUser.role;
+    let myDoctorId = null;
 
-    // D-09: realtime push updates so terminals stay fresh
-    const bookingsChannel = supabase.channel("bookings-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "bookings" }, () => {
-        fetchBookings();
-      })
-      .subscribe();
-    const doctorsChannel = supabase.channel("doctors-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "doctors" }, () => {
-        fetchDoctors();
-      })
-      .subscribe();
-    const patientsChannel = currentUser.role === "staff" ? supabase.channel("patients-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "patients" }, () => {
-        fetchPatients();
-      })
-      .subscribe() : null;
+    // D-10: the initial reads are independent, so run them in parallel (one round trip
+    // instead of two in sequence). A doctor is the exception: their bookings are looked
+    // up by their doctor record, so doctors load first.
+    const load = async () => {
+      if (userRole === "doctor") {
+        const docs = await fetchDoctors();
+        myDoctorId = findMyDoctor(docs, currentUser)?.id ?? null;
+        await fetchBookings(myDoctorId);
+      } else {
+        await Promise.all([
+          fetchDoctors(),
+          fetchBookings(),
+          userRole === "staff" ? fetchPatients() : null,
+          userRole === "patient" ? fetchTakenSlots() : null,
+        ]);
+      }
+    };
+    load();
+
+    // D-13: ignore realtime rows that belong to somebody else.
+    const isMine = (row) => {
+      if (userRole === "patient") return row.username === currentUser.username;
+      if (userRole === "doctor") return myDoctorId != null && String(row.doctor_id) === String(myDoctorId);
+      return true;
+    };
+    const onBookingChange = (payload) => {
+      if (payload.eventType !== "DELETE" && !isMine(payload.new)) return;
+      setBookings(prev => sortByDate(applyChange(prev, payload)));
+      if (userRole === "patient") fetchTakenSlots();
+    };
+
+    // Patients cannot receive other patients' booking events (D-13), so their view of
+    // taken slots is refreshed on a timer and when the tab becomes visible again. The
+    // database unique constraint (D-05) still rejects a booking that races.
+    let availabilityTimer = null;
+    const onVisible = () => { if (document.visibilityState === "visible") fetchTakenSlots(); };
+    if (userRole === "patient") {
+      availabilityTimer = setInterval(fetchTakenSlots, 30000);
+      document.addEventListener("visibilitychange", onVisible);
+    }
+
+    // D-09: realtime push updates so terminals stay fresh.
+    // D-10: apply each change from the event payload instead of re-reading the whole
+    // table. With N open terminals, a refetch per event meant N full-table reads for
+    // every single booking change. A full refetch is only done after a reconnect, to
+    // cover events missed while the socket was down.
+    const watch = (name, table, onChange, refetch) => {
+      let wasSubscribed = false;
+      return supabase.channel(name)
+        .on("postgres_changes", { event: "*", schema: "public", table }, onChange)
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            if (wasSubscribed) refetch();
+            wasSubscribed = true;
+          }
+        });
+    };
+    const bookingsChannel = watch("bookings-realtime", "bookings", onBookingChange,
+      () => fetchBookings(myDoctorId));
+    const doctorsChannel = watch("doctors-realtime", "doctors",
+      (payload) => setDoctors(prev => applyChange(prev, payload)), fetchDoctors);
+    const patientsChannel = currentUser.role === "staff"
+      ? watch("patients-realtime", "patients",
+          (payload) => setPatients(prev => applyChange(prev, payload)), fetchPatients)
+      : null;
 
     return () => {
+      if (availabilityTimer) clearInterval(availabilityTimer);
+      document.removeEventListener("visibilitychange", onVisible);
       supabase.removeChannel(bookingsChannel);
       supabase.removeChannel(doctorsChannel);
       if (patientsChannel) supabase.removeChannel(patientsChannel);
     };
+    // The fetchers are recreated on every render; re-running on each one would reload data in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]);
 
   // -------------------------------------------------------
   // Auth
   // -------------------------------------------------------
+  // D-02: passwords are checked and stored (hashed) by Supabase Auth; the app never
+  // reads or writes a password column.
   async function handleLogin(username, password) {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("users")
-      .select("*")
-      .eq("username", username)
-      .eq("password", password)
-      .single();
-      
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: usernameToEmail(username),
+      password,
+    });
+    const profile = error || !data?.user ? null : await fetchProfile(data.user.id);
     setLoading(false);
-    
-    if (error || !data) { 
-      setLoginError("Invalid credentials."); 
-      return; 
+
+    if (!profile) {
+      if (data?.session) await supabase.auth.signOut();
+      setLoginError("Invalid credentials.");
+      return;
     }
-    
-    setRole(data.role);
+
+    setRole(profile.role);
     setLoginError("");
-    try { sessionStorage.setItem("clinicsync_role", data.role); sessionStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
-    setCurrentUser(data);
+    setCurrentUser(profile);
   }
 
   async function handleRegister(username, password, confirmPassword) {
-    // D-04: public registration creates patient accounts only
-    const assignedRole = "patient";
     if (!username || !password || !confirmPassword) { setRegisterError("Please fill in all fields."); return; }
     if (password !== confirmPassword) { setRegisterError("Passwords do not match."); return; }
-    const { data: existing } = await supabase.from("users").select("id").eq("username", username).single();
-    if (existing) { setRegisterError("Username already taken."); return; }
-    const { data, error } = await supabase.from("users").insert({ username, password, role: assignedRole }).select().single();
-    if (error) { setRegisterError("Registration failed."); return; }
-    setRole(data.role);
+    if (!USERNAME_PATTERN.test(username.trim())) {
+      setRegisterError("Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.");
+      return;
+    }
+
+    // D-04: the role is NOT sent from the browser. The database trigger that creates the
+    // profile always makes public registrations patient accounts.
+    const cleanName = username.trim();
+    const { data, error } = await supabase.auth.signUp({
+      email: usernameToEmail(cleanName),
+      password,
+      options: { data: { username: cleanName } },
+    });
+
+    if (error) {
+      if (/already (been )?registered/i.test(error.message) || error.code === "user_already_exists") {
+        setRegisterError("Username already taken.");
+      } else if (error.code === "weak_password" || /password/i.test(error.message)) {
+        setRegisterError(error.message);
+      } else {
+        setRegisterError("Registration failed.");
+      }
+      return;
+    }
+    // No session means the project still requires email confirmation (see docs/SECURITY-MIGRATION.md).
+    const profile = data.session ? await fetchProfile(data.user.id) : null;
+    if (!profile) { setRegisterError("Registration failed."); return; }
+
+    setRole(profile.role);
     setRegisterError("");
-    try { sessionStorage.setItem("clinicsync_role", data.role); sessionStorage.setItem("clinicsync_user", JSON.stringify(data)); } catch (err) { void err; }
     navigate("/dashboard");
-    setCurrentUser(data);
+    setCurrentUser(profile);
   }
 
-  function handleLogout() {
-    setRole(null);
-    setDoctors([]); setBookings([]); setPatients([]);
-    try { sessionStorage.removeItem("clinicsync_role"); sessionStorage.removeItem("clinicsync_user"); } catch (err) { void err; }
+  async function handleLogout() {
+    await supabase.auth.signOut(); // the SIGNED_OUT listener above clears role, user and data
     navigate("/");
-    setCurrentUser(null);
   }
 
   // -------------------------------------------------------
@@ -182,6 +341,11 @@ export default function ClinicSync() {
   }
   function isSlotBooked(doctorId, date, slot) {
     const n = normalizeTime(slot);
+    // D-13: patients do not hold other patients' bookings, so they check the
+    // anonymous availability list (cancelled bookings are already left out of it).
+    if (role === "patient") {
+      return takenSlots.some(t => t.doctor_id === doctorId && t.date === date && normalizeTime(t.slot) === n);
+    }
     // Cancelled bookings free the slot, so they are ignored here.
     return bookings.some(b => b.doctor_id === doctorId && b.date === date && normalizeTime(b.slot) === n && b.status !== "cancelled");
   }
@@ -216,7 +380,9 @@ export default function ClinicSync() {
       if (error.code === "23505") { setBookMsg("That slot is already booked."); await fetchBookings(); return; }
       setBookMsg("Booking failed."); return;
     }
-    setBookings([...bookings, data]);
+    // Realtime may deliver this same row first, so merge by id rather than append.
+    setBookings(prev => sortByDate(applyChange(prev, { eventType: "INSERT", new: data })));
+    if (role === "patient") fetchTakenSlots();
     setBookMsg(`✓ Appointment booked for ${patientName}!`);
     setSelectedSlot(null); setPatientName("");
   }
@@ -229,7 +395,8 @@ export default function ClinicSync() {
       return;
     }
     // Keep the row in state, only flipping its status
-    setBookings(bookings.map(b => b.id === id ? { ...b, status: "cancelled" } : b));
+    setBookings(prev => prev.map(b => b.id === id ? { ...b, status: "cancelled" } : b));
+    if (role === "patient") fetchTakenSlots();
   }
 
   function handleReschedule(booking) {
@@ -258,13 +425,21 @@ export default function ClinicSync() {
       return;
     }
 
-    const isTaken = bookings.some(
-      b => b.id !== rescheduleTarget.id &&
-        b.doctor_id === doctorId &&
-        b.date === targetDate &&
-        normalizeTime(b.slot) === normalizeTime(targetSlot) &&
-        b.status !== "cancelled"
-    );
+    const isTaken = role === "patient"
+      // The availability list has no ids, so leave out the entry for this booking's own slot.
+      ? takenSlots.some(
+          t => t.doctor_id === doctorId &&
+            t.date === targetDate &&
+            normalizeTime(t.slot) === normalizeTime(targetSlot) &&
+            !(t.date === rescheduleTarget.date && normalizeTime(t.slot) === normalizeTime(rescheduleTarget.slot))
+        )
+      : bookings.some(
+          b => b.id !== rescheduleTarget.id &&
+            b.doctor_id === doctorId &&
+            b.date === targetDate &&
+            normalizeTime(b.slot) === normalizeTime(targetSlot) &&
+            b.status !== "cancelled"
+        );
     if (isTaken) {
       setRescheduleError("That slot is already booked or blocked.");
       return;
@@ -281,7 +456,8 @@ export default function ClinicSync() {
       return;
     }
 
-    setBookings(bookings.map(b => b.id === rescheduleTarget.id ? { ...b, date: targetDate, slot: targetSlot } : b));
+    setBookings(prev => prev.map(b => b.id === rescheduleTarget.id ? { ...b, date: targetDate, slot: targetSlot } : b));
+    if (role === "patient") fetchTakenSlots();
     setRescheduleTarget(null);
     setRescheduleSlot(null);
     setRescheduleError("");
@@ -323,7 +499,7 @@ export default function ClinicSync() {
         .insert({ doctor_id: doctorId, date: date, slot: slot, patient: "BLOCKED", username: "system" })
         .select().single();
       if (error) { alert("Blocking slot failed. Please try again."); return; }
-      if (data) setBookings([...bookings, data]);
+      if (data) setBookings(prev => sortByDate(applyChange(prev, { eventType: "INSERT", new: data })));
     }
   }
 
@@ -350,12 +526,7 @@ export default function ClinicSync() {
   // Layout
   // -------------------------------------------------------
   // Doctor accounts are linked to their doctor record by user_id or username only (no guessing).
-  const myDoctor = role === "doctor"
-    ? doctors.find(d =>
-        (d.user_id != null && String(d.user_id) === String(currentUser?.id)) ||
-        (d.username && d.username === currentUser?.username)
-      ) ?? null
-    : null;
+  const myDoctor = role === "doctor" ? findMyDoctor(doctors, currentUser) : null;
 
   let navItems = [];
   if (role === "patient") {
@@ -366,6 +537,9 @@ export default function ClinicSync() {
     // Doctors get the Grid (mapped to /book) and the Shift Manager (mapped to /schedule)
     navItems = [["dashboard", "/dashboard", "Dashboard"], ["book", "/book", "Doctor Schedule"], ["schedule", "/schedule", "Shift Manager"]];
   }
+
+  // Wait for a saved session to be checked, so a refresh on /book does not bounce to the landing page.
+  if (!authReady) return null;
 
   if (!role) {
     return (
