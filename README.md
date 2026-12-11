@@ -85,10 +85,11 @@ npm run dev
 
 ## Environment Variables
 
-| Variable                 | Description                          |
-| ------------------------ | ------------------------------------ |
-| `VITE_SUPABASE_URL`      | Supabase project URL                 |
-| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous (public) API key  |
+| Variable                    | Description                                                                 |
+| --------------------------- | --------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`         | Supabase project URL                                                        |
+| `VITE_SUPABASE_ANON_KEY`    | Supabase anonymous (public) API key                                         |
+| `VITE_AUTH_EMAIL_DOMAIN`    | Optional. Placeholder email domain for usernames (default `clinicsync.invalid`) |
 
 These are read in `src/supabase.js`. Store credentials in `.env.local`, which is gitignored. Do not commit real credentials.
 
@@ -101,6 +102,11 @@ clinicsync-new/
 │   ├── favicon.svg
 │   ├── icons.svg
 │   └── main-logo.png
+├── docs/
+│   └── SECURITY-MIGRATION.md   # D-02 / D-03 / D-13 cut-over steps
+├── scripts/
+│   └── migrate-users-to-auth.mjs   # one-time move of accounts into Supabase Auth
+├── supabase/migrations/    # SQL to run in the Supabase SQL editor, in order
 ├── src/
 │   ├── assets/             # Logos, icons, hero images
 │   ├── pages/
@@ -112,6 +118,7 @@ clinicsync-new/
 │   │   ├── DoctorSchedules.jsx / .css
 │   │   └── ReschedulePage.jsx / .css
 │   ├── App.css             # Unused template styles
+│   ├── auth.js             # Username-to-email mapping for Supabase Auth
 │   ├── ClinicSync.jsx      # App shell, auth state, and routes
 │   ├── ClinicSync.css      # App shell layout and navigation
 │   ├── constants.js        # TODAY date helper and design tokens
@@ -140,7 +147,7 @@ clinicsync-new/
 
 | Table      | Columns                                         |
 | ---------- | ----------------------------------------------- |
-| `users`    | `id`, `username`, `password`, `role`            |
+| `users`    | `id`, `username`, `role`, `auth_id` (links to Supabase Auth) |
 | `doctors`  | `id`, `name`, `specialty`, `slots`, `blocked_dates` |
 | `bookings` | `id`, `doctor_id`, `date`, `slot`, `patient`, `username` |
 | `patients` | `id`, `name`, `age`, `contact`, `notes`         |
@@ -148,6 +155,8 @@ clinicsync-new/
 Notes:
 
 - `doctors.slots` and `doctors.blocked_dates` are arrays.
+- Passwords are held by Supabase Auth (hashed), not in `users`. Row Level Security limits each role to its own rows; see `docs/SECURITY-MIGRATION.md`.
+- Patients read slot availability from the `booking_availability` view (doctor, date, slot only).
 - A blocked time slot is stored as a booking with `patient = "BLOCKED"`.
 - `doctors` rows may also include `username` or `user_id` to link a doctor account to their schedule.
 
