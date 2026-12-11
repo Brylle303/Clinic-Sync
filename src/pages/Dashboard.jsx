@@ -111,4 +111,4 @@ export default function Dashboard({ doctors, bookings, onReschedule, onCancel, g
        </div>
     </div>
   );
-}
+}
